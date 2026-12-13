@@ -21,7 +21,7 @@ const api = createServer(async (req, res) => {
   requests.push(JSON.parse(body))
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
   const emit = event => res.write('data: ' + JSON.stringify(event) + '\n\n')
-  emit({ type: 'message_start', message: { usage: { input_tokens: 1200, output_tokens: 1 } } })
+  emit({ type: 'message_start', message: { usage: { input_tokens: 176, cache_read_input_tokens: 1024, output_tokens: 1 } } })
   emit({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '第一段' } })
   await new Promise(resolve => setTimeout(resolve, 120))
   emit({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: '到达。' } })
@@ -96,7 +96,10 @@ try {
 
   await line.click()
   await sheet.waitFor()
-  const grip = await page.locator('#usage-sheet .sheet-handle').boundingBox()
+  const handle = page.locator('#usage-sheet .sheet-handle')
+  // Wait for the slide-in transition before measuring or dragging the handle.
+  await handle.hover()
+  const grip = await handle.boundingBox()
   const gripX = grip.x + grip.width / 2
   const gripY = grip.y + grip.height / 2
   await page.mouse.move(gripX, gripY)
@@ -109,6 +112,7 @@ try {
   // A short pull follows the finger but springs back instead of closing.
   await line.click()
   await sheet.waitFor()
+  await handle.hover()
   await page.mouse.move(gripX, gripY)
   await page.mouse.down()
   await page.mouse.move(gripX, gripY + 34, { steps: 3 })

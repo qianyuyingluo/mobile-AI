@@ -346,13 +346,21 @@ export function chatStreamReader(provider, onText, onSearch = () => {}, onReason
   let completed = false
   let truncated = false
   let receivedResponseText = false
-  let usage = null
-  // Providers report counters as running totals, so the largest value seen is the final one.
+  const usage = {}
   const recordUsage = (input, output) => {
-    if (!Number.isFinite(input) && !Number.isFinite(output)) return
-    usage ??= { input: 0, output: 0 }
-    if (Number.isFinite(input)) usage.input = Math.max(usage.input, input)
-    if (Number.isFinite(output)) usage.output = Math.max(usage.output, output)
+    if (Number.isFinite(input)) usage.input = Math.max(usage.input ?? 0, input)
+    if (Number.isFinite(output)) usage.output = Math.max(usage.output ?? 0, output)
+  }
+  // Messages reports uncached input and cache reads/writes separately. Deltas may
+  // repeat or omit any of these cumulative counters.
+  const messageInput = {}
+  const recordMessageUsage = fields => {
+    if (!fields) return
+    for (const key of ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens']) {
+      if (Number.isFinite(fields[key])) messageInput[key] = Math.max(messageInput[key] ?? 0, fields[key])
+    }
+    const counts = Object.values(messageInput)
+    recordUsage(counts.length ? counts.reduce((sum, count) => sum + count, 0) : undefined, fields.output_tokens)
   }
   const blocks = []
   const inputJson = new Map()
@@ -407,8 +415,8 @@ export function chatStreamReader(provider, onText, onSearch = () => {}, onReason
         }
         if (value.type === 'content_block_delta' && value.delta?.type === 'text_delta') text = value.delta.text
         if (value.type === 'content_block_start' && value.content_block?.type === 'text') text = value.content_block.text
-        if (value.type === 'message_start') recordUsage(value.message?.usage?.input_tokens, value.message?.usage?.output_tokens)
-        if (value.type === 'message_delta') recordUsage(value.usage?.input_tokens, value.usage?.output_tokens)
+        if (value.type === 'message_start') recordMessageUsage(value.message?.usage)
+        if (value.type === 'message_delta') recordMessageUsage(value.usage)
         if (value.type === 'message_stop') completed = true
       } else if (provider.protocol === 'responses') {
         if (value.type === 'response.web_search_call.searching') onSearch({ status: '正在联网搜索…' })
@@ -463,7 +471,7 @@ export function chatStreamReader(provider, onText, onSearch = () => {}, onReason
       if (typeof reasoning === 'string' && reasoning) onReasoning(reasoning)
     },
     /** Provider-reported token usage, or null when this stream never carried any. */
-    usage() { return usage ? { ...usage } : null },
+    usage() { return Object.keys(usage).length ? { ...usage } : null },
     finish() {
       if (!completed) throw new Error('Model stream interrupted')
       return blocks.filter(Boolean)

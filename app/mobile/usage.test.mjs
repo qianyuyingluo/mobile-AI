@@ -82,6 +82,45 @@ test('every stream protocol reports usage where it publishes it', () => {
   }
 })
 
+test('Messages input includes cached reads and writes once across cumulative updates', () => {
+  for (const protocol of ['deepseek', 'anthropic']) {
+    const reader = chatStreamReader({ protocol }, () => {})
+    const emit = event => reader.event({ data: JSON.stringify(event) })
+    emit({ type: 'message_start', message: { usage: {
+      input_tokens: 12, cache_read_input_tokens: 30, cache_creation_input_tokens: 7, output_tokens: 1,
+    } } })
+    assert.deepEqual(reader.usage(), { input: 49, output: 1 })
+    emit({ type: 'message_delta', usage: { cache_read_input_tokens: 30, output_tokens: 3 } })
+    emit({ type: 'message_delta', usage: { output_tokens: 5 } })
+    emit({ type: 'message_stop' })
+    reader.finish()
+    assert.deepEqual(reader.usage(), { input: 49, output: 5 })
+  }
+})
+
+test('a fully cached turn counts even when uncached input is zero', () => {
+  const reader = chatStreamReader({ protocol: 'deepseek' }, () => {})
+  reader.event({ data: JSON.stringify({ type: 'message_start', message: { usage: { input_tokens: 0 } } }) })
+  assert.deepEqual(reader.usage(), { input: 0 })
+  reader.event({ data: JSON.stringify({ type: 'message_delta', usage: { cache_read_input_tokens: 1024 } }) })
+  assert.deepEqual(reader.usage(), { input: 1024 })
+  const [row] = usageRows([message('assistant', { usage: reader.usage() })])
+  assert.equal(formatTokens(row.output), '—')
+})
+
+test('Completions and Responses totals already include cached tokens', () => {
+  const completions = chatStreamReader({ protocol: 'completions' }, () => {})
+  completions.event({ data: JSON.stringify({ choices: [], usage: {
+    prompt_tokens: 49, prompt_cache_hit_tokens: 30, prompt_cache_miss_tokens: 19, completion_tokens: 5,
+  } }) })
+  assert.deepEqual(completions.usage(), { input: 49, output: 5 })
+  const responses = chatStreamReader({ protocol: 'responses' }, () => {})
+  responses.event({ data: JSON.stringify({ type: 'response.completed', response: { usage: {
+    input_tokens: 49, input_tokens_details: { cached_tokens: 30 }, output_tokens: 5,
+  } } }) })
+  assert.deepEqual(responses.usage(), { input: 49, output: 5 })
+})
+
 test('a stream without usage reports null rather than zero', () => {
   const reader = chatStreamReader({ protocol: 'completions' }, () => {})
   reader.event({ data: JSON.stringify({ choices: [{ delta: { content: 'hi' }, finish_reason: 'stop' }] }) })
