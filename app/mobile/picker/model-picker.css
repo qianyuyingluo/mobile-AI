@@ -3,7 +3,8 @@
 }
 
 .yingluo-model-picker button[aria-haspopup='menu'] {
-  max-width: min(180px, 45vw, 100%);
+  width: 100%;
+  justify-content: flex-end;
 }
 
 @media (pointer: coarse) {

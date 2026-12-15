@@ -4,8 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#151517" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; font-src 'self' data:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' http: https:; base-uri 'none'; form-action 'none'">
   <title>mobile-AI</title>
   <link rel="icon" href="./assets/mobile-ai.svg">
@@ -51,7 +50,10 @@
 
     <footer class="message-dock">
       <p id="search-toast" class="search-toast" role="status" aria-live="polite" hidden></p>
-      <div class="reply-status"><p id="status" class="status" role="status" aria-live="polite" hidden></p><button type="button" id="stop" class="control" hidden>停止</button></div>
+      <div class="reply-status">
+        <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+        <button type="button" id="stop" class="control" hidden>停止</button>
+      </div>
       <div id="edit-context" hidden><span>正在编辑消息</span><button type="button" id="cancel-edit" class="control">取消编辑</button></div>
       <form id="composer" class="composer">
         <div id="attachment-list" class="attachment-list" aria-label="待发送附件" hidden></div>
@@ -60,18 +62,37 @@
         <!-- From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/modern-tiger-48
              MIT License, Copyright (c) vinodjangid07 (Vinod Jangid) -->
         <div class="prompt-shell">
-          <div class="prompt-tools">
-            <span id="composer-ready" class="composer-ready" role="img" aria-label="就绪" title="就绪" hidden></span>
-            <button type="button" id="expand-prompt" class="prompt-expand" aria-label="展开输入框" title="展开输入框" aria-expanded="false" aria-controls="prompt"><svg aria-hidden="true"><use href="#dsw-icon-fullscreen-outline-regular"/></svg></button>
-          </div>
+          <button type="button" id="attach" aria-label="添加附件" title="添加附件">＋</button>
           <textarea id="prompt" rows="1" maxlength="12000" placeholder="输入消息…" enterkeyhint="enter"></textarea>
+          <button type="button" id="composer-options" aria-controls="composer-menu" aria-expanded="false" aria-label="模型与联网搜索" title="模型与联网搜索"></button>
+          <button type="submit" id="send" aria-label="发送" title="发送">
+            <svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true">
+              <defs><linearGradient id="send-gradient" x1="0" y1="0" x2="1" y2="1">
+                <stop stop-color="#925eff"/><stop offset=".52" stop-color="#c7a4ff"/><stop offset="1" stop-color="#ff79b4"/>
+              </linearGradient></defs>
+              <path fill="url(#send-gradient)" d="M21.9 2.1c-.4-.4-1-.5-1.5-.3L2.6 9.1c-1.2.5-1.2 2.2.1 2.7l6.6 2.3L18 6l-8.1 8.7 2.3 6.6c.5 1.3 2.2 1.3 2.7.1l7.3-17.8c.2-.5.1-1.1-.3-1.5Z"/>
+            </svg>
+          </button>
         </div>
-        <div class="composer-actions" hidden>
-          <button type="button" id="attach" class="control attach" aria-label="添加附件" title="添加附件">＋</button>
-          <button type="button" id="web-search" class="control web-search" aria-label="联网搜索" aria-pressed="false" title="开启联网搜索"><svg width="24" height="24" aria-hidden="true"><use href="#dsw-icon-globe-outline-regular"/></svg></button>
+        <div id="composer-menu" class="composer-actions" hidden>
+          <button type="button" id="composer-settings" class="control">模型设置</button>
+          <button type="button" id="web-search" class="control web-search" aria-label="联网搜索" aria-pressed="false" title="开启联网搜索">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+              <defs>
+                <linearGradient id="search-gradient" x1="23%" y1="79%" x2="77%" y2="21%">
+                  <stop stop-color="#4158d0"/>
+                  <stop offset=".46" stop-color="#c850c0"/>
+                  <stop offset="1" stop-color="#ffcc70"/>
+                </linearGradient>
+                <mask id="search-globe" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+                  <use href="#dsw-icon-globe-outline-regular" width="24" height="24" color="white"/>
+                </mask>
+              </defs>
+              <rect width="24" height="24" fill="currentColor" mask="url(#search-globe)"/>
+            </svg>
+          </button>
           <div id="model-picker" class="composer-model"></div>
           <div id="work-effort" hidden></div>
-          <button type="submit" id="send" class="action">发送</button>
         </div>
       </form>
       <button type="button" id="usage-line" class="usage-line" aria-haspopup="dialog" aria-controls="usage-sheet" title="Token 统计 · 点击查看每轮明细" hidden></button>
@@ -103,6 +124,47 @@
       <p id="recent-empty" class="sidebar-label" hidden>当前项目暂无可续聊的电脑会话</p>
     </nav>
     <p id="sidebar-error" class="form-error" role="alert" hidden></p>
+    <!-- From Uiverse.io by RiccardoRapelli - https://uiverse.io/RiccardoRapelli/jolly-chicken-91
+         MIT License, Copyright (c) RiccardoRapelli (Riccardo Rapelli) -->
+    <label class="theme-preference">
+      深色模式
+      <span class="theme-switch">
+        <input id="dark-mode" type="checkbox" role="switch">
+        <span class="theme-sky" aria-hidden="true">
+          <span class="theme-sun">
+            <svg viewBox="0 0 26 26" width="26" height="26">
+              <g fill="white" fill-opacity=".1">
+                <circle cx="13.5" cy="13.5" r="21.5"/>
+                <circle cx="14.5" cy="14.5" r="27.5"/>
+                <circle cx="12" cy="12" r="30"/>
+              </g>
+              <g class="theme-craters" fill="gray">
+                <circle cx="13" cy="6" r="3"/>
+                <circle cx="7" cy="15" r="5"/>
+                <circle cx="17.5" cy="19.5" r="1.5"/>
+              </g>
+              <g class="theme-clouds" fill="#ccc">
+                <circle cx="50" cy="35" r="20"/>
+                <circle cx="54" cy="20" r="10"/>
+                <circle cx="33" cy="39" r="15"/>
+              </g>
+              <g class="theme-clouds" fill="#eee">
+                <circle cx="56" cy="38" r="20"/>
+                <circle cx="58" cy="24" r="10"/>
+                <circle cx="37" cy="41" r="15"/>
+              </g>
+            </svg>
+          </span>
+          <svg class="theme-stars" viewBox="0 0 60 34" fill="white">
+            <defs><path id="theme-star" d="M0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 10 10 10 0C10 10 10 10 0 10Z"/></defs>
+            <use href="#theme-star" x="3" y="2"/>
+            <g transform="translate(3 16) scale(.3)"><use href="#theme-star"/></g>
+            <g transform="translate(10 20) scale(.6)"><use href="#theme-star"/></g>
+            <g transform="translate(18 0) scale(.9)"><use href="#theme-star"/></g>
+          </svg>
+        </span>
+      </span>
+    </label>
     <button type="button" id="oppo-live-updates" class="control" hidden>OPPO 实况通知</button>
     <button type="button" id="open-settings" class="control sidebar-settings">模型与记忆设置</button>
   </dialog>

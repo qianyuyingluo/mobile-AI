@@ -17,6 +17,8 @@ const thread = $('thread')
 const prompt = $('prompt')
 const animation = $('animation')
 const dark = matchMedia('(prefers-color-scheme: dark)')
+const themeKey = 'mobile-ai.dark-mode.v1'
+let darkPreference = read(themeKey, null)
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const workSettings = $('work-settings')
 const scanDialog = $('scan-dialog')
@@ -62,8 +64,6 @@ let draftingWork = false
 let webSearchEnabled = read('yingluo.web-search.v1', false) === true
 let searchStatus = ''
 let searchToastTimer
-let composerExpanded = false
-let composerEditing = false
 
 let mode = 'chat'
 const chatMemory = createChatMemory(localStorage)
@@ -235,10 +235,9 @@ function beginNewConversation() {
   draftingWork = true
   for (const target of ['chat', 'work']) { drafts[target] = ''; attachments[target] = [] }
   prompt.value = ''
-  composerEditing = false
   prompt.blur()
   workEffort = ''
-  setComposerExpanded(false)
+  resizePrompt()
   resetScroll = true
   persistChat()
   persistConnection()
@@ -274,45 +273,25 @@ function saveDraft(value) {
   drafts[mode] = value
   prompt.value = value
   resizePrompt()
-  updateComposerActions()
 }
 
-function updateComposerActions() {
-  const pendingFiles = attachments[mode].length > 0 && !(mode === 'work' && work.action)
-  document.querySelector('.composer-actions').hidden = !(composerEditing || prompt.value.length || pendingFiles || composerExpanded)
+function showComposerMenu(open) {
+  $('composer-menu').hidden = !open
+  $('composer-options').setAttribute('aria-expanded', String(open))
+  if (!open) modelPicker?.close()
 }
 
 function resizePrompt() {
-  if (composerExpanded) return
   const scroll = prompt.scrollTop
   prompt.style.height = '0px'
-  const limit = Math.min(152, Math.max(72, innerHeight * .24))
-  prompt.style.height = Math.min(limit, Math.max(44, prompt.scrollHeight)) + 'px'
+  prompt.style.height = prompt.scrollHeight + 'px'
   prompt.scrollTop = scroll
-  updateComposerActions()
-}
-
-function setComposerExpanded(expanded, focus = false) {
-  const start = prompt.selectionStart, end = prompt.selectionEnd, scroll = prompt.scrollTop
-  composerExpanded = expanded
-  document.querySelector('.app').toggleAttribute('data-composer-expanded', expanded)
-  const label = expanded ? '收起输入框' : '展开输入框'
-  $('expand-prompt').setAttribute('aria-label', label)
-  $('expand-prompt').title = label
-  $('expand-prompt').querySelector('use').setAttribute('href', expanded ? '#dsw-icon-chevron-down-outline-regular' : '#dsw-icon-fullscreen-outline-regular')
-  $('expand-prompt').setAttribute('aria-expanded', String(expanded))
-  prompt.style.height = ''
-  resizePrompt()
-  if (focus) { prompt.focus({ preventScroll: true }); prompt.setSelectionRange(start, end) }
-  prompt.scrollTop = scroll
-  updateComposerActions()
 }
 
 function setMode(next) {
   if (next === mode) return
   finishEdit()
-  composerEditing = false
-  if (next === 'work') modelPicker?.close()
+  showComposerMenu(false)
   if (next === 'work') modelSettings?.close()
   drafts[mode] = prompt.value
   mode = next
@@ -841,18 +820,37 @@ function openSources(sources) {
   list.scrollTop = 0
 }
 
+// From Uiverse.io by Vazafirst - https://uiverse.io/Vazafirst/tame-snail-33
+// MIT License, Copyright (c) dimasptrautmaa, dimasptrautmaa (dimas putra), Vazafirst (Vazafirst)
+function replyLoader(phase) {
+  const loader = node('span', '', 'reply-loader')
+  for (let i = 0; i < 4; i++) loader.append(node('i'))
+  loader.append(node('span', phase, 'reply-phase'))
+  return loader
+}
+
 function renderReplyDetails(row, message) {
+  const name = row.querySelector('.message-name')
+  const thinking = message.streaming && message.reasoning && !message.text
+  const generating = name.querySelector('.reply-loader')
+  if (!message.streaming || thinking) generating?.remove()
+  else if (!generating) name.append(replyLoader('Generating'))
+
   let thought = row.querySelector('.message-reasoning')
   if (message.reasoning && !thought) {
     thought = node('details', '', 'message-reasoning')
     const summary = node('summary')
     summary.append(sidebarIcon('chevron-right-outline'), node('span'))
     thought.append(summary, node('div', '', 'reasoning-text'))
-    row.querySelector('.message-name').after(thought)
+    name.after(thought)
   }
   if (thought) {
-    const thinking = Boolean(message.streaming && !message.text)
-    thought.querySelector('summary span').textContent = thinking ? '正在思考…' : message.interrupted ? '思考内容 · 已中断' : '思考内容'
+    const label = thought.querySelector('summary > span')
+    if (thinking) {
+      if (!label.firstElementChild) label.replaceChildren(replyLoader('Thinking'))
+    } else {
+      label.textContent = message.interrupted ? '思考内容 · 已中断' : '思考内容'
+    }
     thought.querySelector('.reasoning-text').textContent = redact(message.reasoning)
   }
   if (mode !== 'chat') return
@@ -898,7 +896,6 @@ function attachMessageEditor(row, message) {
     }
     editingMessage.message = message
     attachments[mode] = [...(message.attachments || [])]
-    composerEditing = true
     saveDraft(message.text || '')
     render()
     prompt.focus()
@@ -1155,7 +1152,13 @@ function paintStreamingAnswer(session, answer, detailsChanged, sourcesChanged, s
   }
   if (detailsChanged) renderReplyDetails(row, answer)
   if (sourcesChanged) renderSources(row, answer)
-  if (statusChanged) feedback($('status'), searchStatus || brand.assistant + '正在回复…')
+  if (statusChanged || detailsChanged) renderChatStatus(answer)
+}
+
+function renderChatStatus(answer) {
+  const text = searchStatus || (answer?.reasoning && !answer.text ? '模型正在思考' : brand.assistant + '正在回复…')
+  if ($('status').textContent !== text) feedback($('status'), text)
+  $('status').classList.toggle('sr-only', !searchStatus)
 }
 
 function activeAnimation() {
@@ -1273,7 +1276,8 @@ function render() {
   if (editingMessage && (editingMessage.session !== editSession() ||
       (mode === 'chat' && !chatSession()?.messages.includes(editingMessage.message)))) finishEdit()
   $('edit-context').hidden = !editingMessage
-  $('send').textContent = editingMessage ? '重新发送' : '发送'
+  $('send').title = editingMessage ? '重新发送' : '发送'
+  $('send').setAttribute('aria-label', $('send').title)
   renderContext()
   renderSidebar()
   renderThread()
@@ -1307,22 +1311,39 @@ function render() {
   $('send').disabled = busy || running || !ready || readingFiles[mode]
   $('stop').hidden = !running
   $('stop').disabled = !inChat && busy
-  const status = error || (inChat && running ? searchStatus || brand.assistant + '正在回复…' : '')
-    || (!inChat && work.session ? runLabels[work.session.status] : '')
+  const answer = inChat && running ? chat.sessions.find(s => s.id === chat.runningSessionId)?.messages.at(-1) : null
+  const status = error || (!inChat && work.session ? runLabels[work.session.status] : '')
   $('status').toggleAttribute('data-error', Boolean(error))
-  // Idle readiness stays in the composer; progress and errors retain their text and stop action.
-  $('composer-ready').hidden = !ready || busy || running || Boolean(error)
-  feedback($('status'), status === runLabels.idle && !error ? '' : status)
+  $('composer-settings').hidden = !inChat
+  const options = $('composer-options')
+  const hideOptions = !inChat && $('work-effort').hidden
+  if (options.hidden !== hideOptions) {
+    options.hidden = hideOptions
+    resizePrompt()
+  }
+  options.disabled = running
+  options.title = inChat ? '模型与联网搜索' : '推理强度设置'
+  options.setAttribute('aria-label', options.title)
+  if ((running || options.hidden) && !$('composer-menu').hidden) showComposerMenu(false)
+  if (inChat && running && !error) renderChatStatus(answer)
+  else {
+    $('status').classList.remove('sr-only')
+    feedback($('status'), status === runLabels.idle && !error ? '' : status)
+  }
   if (brand.companion) {
     const source = './assets/animations/' + activeAnimation() + '.png'
     if (animation.getAttribute('src') !== source) animation.src = source
   }
-  updateComposerActions()
   renderUsage()
 }
 
 function applyTheme() {
-  document.body.toggleAttribute('data-ds-dark-theme', dark.matches)
+  const enabled = typeof darkPreference === 'boolean' ? darkPreference : dark.matches
+  $('dark-mode').checked = enabled
+  document.body.toggleAttribute('data-ds-dark-theme', enabled)
+  document.documentElement.style.colorScheme = enabled ? 'dark' : 'light'
+  document.querySelector('meta[name="theme-color"]').content = enabled ? '#151517' : '#ffffff'
+  window.YingluoNative?.setDarkMode?.(enabled)
 }
 
 function connectionError(error) {
@@ -1630,9 +1651,7 @@ async function sendChat(text, retryAnswer = null, edited = null, editedFiles = n
   if (edited) finishEdit()
   if (!source) {
     attachments.chat = []
-    composerEditing = false
     prompt.blur()
-    setComposerExpanded(false)
     saveDraft('')
   }
   render()
@@ -1782,9 +1801,7 @@ function sendWork(text, files = attachments.work, edit = null) {
   }
   const effort = workEffort
   readingNavigation.latest()
-  composerEditing = false
   prompt.blur()
-  setComposerExpanded(false)
   if (!edit) saveDraft('')
   workMutation('send', async () => {
     const { session } = await workRequest('/sessions/' + id + '/messages', {
@@ -1827,7 +1844,7 @@ async function sendDesktop(text, files = attachments.work, edit = null) {
         if (attachments.work === files) attachments.work = []
         saveDraft('')
       }
-      composerEditing = false; prompt.blur(); readingNavigation.latest()
+      prompt.blur(); readingNavigation.latest()
     }
     work.error = ''
   } catch (error) {
@@ -1886,7 +1903,21 @@ $('chat-mode').addEventListener('click', () => chooseDraftMode('chat'))
 $('work-mode').addEventListener('click', () => chooseDraftMode('work'))
 $('quick-new-session').addEventListener('click', beginNewConversation)
 $('usage-line').addEventListener('click', openUsage)
-$('expand-prompt').addEventListener('click', () => setComposerExpanded(!composerExpanded, true))
+$('composer-options').addEventListener('click', () => showComposerMenu($('composer-menu').hidden))
+$('composer-settings').addEventListener('click', () => {
+  showComposerMenu(false)
+  void openModelSettings()
+})
+document.addEventListener('pointerdown', event => {
+  if ($('composer-menu').hidden || event.target.closest('#composer-options, #composer-menu, [data-model-menu], [popover]')) return
+  showComposerMenu(false)
+})
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || $('composer-menu').hidden || event.defaultPrevented) return
+  if (event.target.closest('[data-model-menu], [popover]')) return
+  showComposerMenu(false)
+  $('composer-options').focus()
+})
 $('open-settings').addEventListener('click', () => {
   if (mode === 'chat') openModelSettings()
   else if (desktopControl) openDesktopPairing()
@@ -1954,7 +1985,7 @@ window.yingluoBack = () => {
   if (modelSettings?.back()) return true
   if (!dialogs.length) {
     if (readingNavigation.close()) return true
-    if (composerExpanded) { setComposerExpanded(false); return true }
+    if (!$('composer-menu').hidden) { showComposerMenu(false); return true }
     if (editingMessage) { finishEdit(); render(); return true }
     return false
   }
@@ -2015,6 +2046,7 @@ async function resendEditedWork(text, edit) {
 $('cancel-edit').addEventListener('click', () => { finishEdit(); render(); prompt.focus() })
 $('composer').addEventListener('submit', event => {
   event.preventDefault()
+  showComposerMenu(false)
   const text = prompt.value.trim()
   if ($('send').disabled || (!text && !attachments[mode].length)) return
   const edit = editingMessage
@@ -2026,14 +2058,10 @@ $('composer').addEventListener('submit', event => {
   if (mode === 'chat') void sendChat(text, null, edit.message, attachments.chat)
   else void resendEditedWork(text, edit)
 })
-prompt.addEventListener('focus', () => { composerEditing = true; updateComposerActions() })
-prompt.addEventListener('input', () => { composerEditing = true; drafts[mode] = prompt.value; resizePrompt(); updateComposerActions() })
+prompt.addEventListener('input', () => { drafts[mode] = prompt.value; resizePrompt() })
+prompt.addEventListener('focus', () => { if (!$('composer-menu').hidden) showComposerMenu(false) })
 transcript.addEventListener('pointerdown', () => {
-  if (!prompt.value && !attachments[mode].length && !composerExpanded) {
-    composerEditing = false
-    prompt.blur()
-    updateComposerActions()
-  }
+  if (!prompt.value && !attachments[mode].length) prompt.blur()
 }, { passive: true })
 window.addEventListener('resize', resizePrompt)
 prompt.addEventListener('paste', event => {
@@ -2045,7 +2073,6 @@ prompt.addEventListener('paste', event => {
 })
 prompt.addEventListener('keydown', event => {
   if (event.key === 'Escape' && editingMessage) { event.preventDefault(); finishEdit(); render(); return }
-  if (event.key === 'Escape' && composerExpanded) { event.preventDefault(); setComposerExpanded(false); return }
   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing && !$('send').disabled) {
     event.preventDefault()
     $('composer').requestSubmit()
@@ -2063,6 +2090,11 @@ $('stop').addEventListener('click', () => {
   }
 })
 
+$('dark-mode').addEventListener('change', event => {
+  darkPreference = event.currentTarget.checked
+  store(themeKey, darkPreference)
+  applyTheme()
+})
 dark.addEventListener('change', applyTheme)
 reducedMotion.addEventListener('change', render)
 applyTheme()

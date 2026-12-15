@@ -24,6 +24,7 @@ const api = createServer(async (req, res) => {
   emit({ type: 'message_start' })
   pending = {
     think(text) { emit({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: text } }) },
+    write(text) { emit({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text } }) },
     finish(text) {
       emit({ type: 'content_block_start', index: 1, content_block: { type: 'text', text } })
       emit({ type: 'message_stop' }); res.end()
@@ -87,7 +88,7 @@ try {
   assert.equal(await page.locator('.message-reasoning').count(), 0)
   await page.locator('#prompt').fill('这条草稿不能丢')
   await retry().click()
-  await page.getByText('正在思考…', { exact: true }).waitFor()
+  await page.locator('.message-reasoning summary .reply-loader').waitFor()
   assert.equal(requests.length, 1)
   assert.equal(requests[0].messages.length, 3)
   assert.equal(requests[0].messages.at(-1).content, '再解释一下公式')
@@ -101,8 +102,26 @@ try {
   await page.getByText('先核对题目中的条件。\n再将每个变量代入验证，确保单位和结果一致。', { exact: true }).waitFor()
   assert.equal(await page.locator('.message-reasoning').getAttribute('data-stable'), 'yes')
   await page.screenshot({ path: join(folder, 'thinking-light-1440x3200.png') })
+  const loader = page.locator('.message-assistant .reply-loader')
+  assert.equal(await loader.innerText(), 'Thinking')
+  assert.equal(await loader.locator('i').count(), 4)
+  assert.equal((await loader.boundingBox()).height, 32)
+  assert.equal(await page.locator('.prompt-shell .reply-loader').count(), 0)
+  assert.equal(await page.locator('#attach').isVisible(), true)
+  pending.write('下面是结果。\n\n')
+  await page.locator('.message-name .reply-loader').waitFor()
+  assert.equal(await loader.innerText(), 'Generating')
+  assert.equal(await page.locator('.message-reasoning summary').innerText(), '思考内容')
+  assert.equal(await page.locator('#attach').isVisible(), true)
+  assert.equal(await page.locator('.prompt-shell .reply-loader').count(), 0)
+  await page.screenshot({ path: join(folder, 'generating.png') })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.locator('[data-streaming] > .message-name').screenshot({ path: join(folder, 'generating-dark.png') })
+  await page.emulateMedia({ colorScheme: 'light' })
   pending.finish('## 新的回复\n\n公式：$E=mc^2$\n\n| 项目 | 结果 |\n| --- | --- |\n| 重试 | 完成 |')
   await settled()
+  assert.equal(await loader.isVisible(), false)
+  assert.equal(await page.locator('#attach').isVisible(), true)
   await page.locator('.katex').waitFor()
   assert.equal(await page.locator('.message-user').count(), 2)
   assert.equal(await page.locator('.message-reasoning').getAttribute('open'), '')
@@ -118,7 +137,7 @@ try {
   assert.equal(await replies.last().getByRole('heading', { name: '新的回复' }).count(), 1)
   assert.equal(await page.locator('#prompt').inputValue(), '这条草稿不能丢')
   behavior = 'thinking'
-  await retry().click(); await page.getByText('正在思考…', { exact: true }).waitFor()
+  await retry().click(); await page.locator('.message-reasoning summary .reply-loader').waitFor()
   await page.locator('#stop').click(); await page.getByText('已停止重试，保留原回复', { exact: true }).waitFor()
   assert.equal(await replies.last().getByRole('heading', { name: '新的回复' }).count(), 1)
 
@@ -156,7 +175,7 @@ try {
   await page.getByText('回复已中断，已保留收到的内容', { exact: true }).waitFor(); await settled()
   assert.equal(await page.locator('.message-user').count(), 2)
   behavior = 'thinking'
-  await retry().click(); await page.getByText('正在思考…', { exact: true }).waitFor()
+  await retry().click(); await page.locator('.message-reasoning summary .reply-loader').waitFor()
   pending.finish('恢复成功')
   await settled(); await page.getByText('恢复成功', { exact: true }).waitFor()
   assert.equal(await page.locator('.message-user').count(), 2)
@@ -189,7 +208,7 @@ try {
   })
   await editor.locator('#attachment-list img').nth(1).waitFor()
   await editor.getByRole('button', { name: '重新发送' }).click()
-  await page.getByText('正在思考…', { exact: true }).waitFor()
+  await page.locator('.message-reasoning summary .reply-loader').waitFor()
   const editedRequest = requests.at(-1).messages
   assert.equal(editedRequest.length, 1)
   assert.equal(editedRequest[0].content.filter(block => block.type === 'image').length, 2)

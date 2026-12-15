@@ -10963,7 +10963,12 @@ function yo({ id: e, position: t, className: n, disabled: r }) {
 }
 function bo({ levels: e, value: t, defaultValue: n, model: r, disabled: i, onChange: a }) {
 	vo();
-	let o = Math.max(0, e.findIndex((e) => e.id === t)), s = (e) => _o(e.id, e.name);
+	let o = Math.max(0, e.findIndex((e) => e.id === t)), [s, c] = (0, C.useState)(null), l = (0, C.useRef)(null), u = e.length - 1, d = s ?? o / Math.max(1, u), f = Math.round(d * u);
+	function p(e) {
+		let { left: t, width: n } = l.current.getBoundingClientRect();
+		return Math.max(0, Math.min(1, (e.clientX - t) / Math.max(1, n)));
+	}
+	let m = (e) => _o(e.id, e.name);
 	return e.length ? /* @__PURE__ */ (0, N.jsxs)("div", {
 		className: "reasoning-card",
 		role: "group",
@@ -10979,7 +10984,8 @@ function bo({ levels: e, value: t, defaultValue: n, model: r, disabled: i, onCha
 					className: "reasoning-caption",
 					children: [/* @__PURE__ */ (0, N.jsx)("strong", {
 						"aria-live": "polite",
-						children: s(e[o])
+						title: m(e[f]),
+						children: m(e[f])
 					}), /* @__PURE__ */ (0, N.jsx)("span", {
 						title: r,
 						children: r
@@ -11002,24 +11008,48 @@ function bo({ levels: e, value: t, defaultValue: n, model: r, disabled: i, onCha
 			]
 		}), /* @__PURE__ */ (0, N.jsxs)("div", {
 			className: "reasoning-track",
-			style: { "--reasoning-fill": e.length === 1 ? 0 : o / (e.length - 1) },
 			children: [/* @__PURE__ */ (0, N.jsxs)("div", {
 				className: "reasoning-rail",
 				"aria-hidden": "true",
-				children: [/* @__PURE__ */ (0, N.jsx)("div", { className: "reasoning-fill" }), /* @__PURE__ */ (0, N.jsx)("div", {
-					className: "reasoning-ticks",
-					children: e.map((e, t) => /* @__PURE__ */ (0, N.jsx)("i", { className: t <= o ? "filled" : "" }, e.id))
-				})]
+				ref: l,
+				children: [
+					/* @__PURE__ */ (0, N.jsx)("div", {
+						className: "reasoning-fill",
+						style: { width: d * 100 + "%" }
+					}),
+					e.map((e, t) => /* @__PURE__ */ (0, N.jsx)("i", {
+						className: t <= d * u ? "filled" : "",
+						style: { left: t / Math.max(1, u) * 100 + "%" }
+					}, e.id)),
+					/* @__PURE__ */ (0, N.jsx)("div", {
+						className: "reasoning-thumb",
+						style: { left: d * 100 + "%" }
+					})
+				]
 			}), /* @__PURE__ */ (0, N.jsx)("input", {
 				type: "range",
 				min: "0",
-				max: Math.max(0, e.length - 1),
+				max: u,
 				step: "1",
-				value: o,
-				disabled: i || e.length < 2,
+				value: f,
+				disabled: i || u === 0,
 				"aria-label": lo.title,
-				"aria-valuetext": s(e[o]),
-				onChange: (t) => a(e[Number(t.target.value)].id)
+				"aria-valuetext": m(e[f]),
+				onPointerDown: (e) => {
+					e.isPrimary && e.button === 0 && !e.currentTarget.disabled && (e.preventDefault(), e.currentTarget.setPointerCapture(e.pointerId), c(p(e)));
+				},
+				onPointerMove: (e) => {
+					e.currentTarget.hasPointerCapture(e.pointerId) && c(p(e));
+				},
+				onPointerUp: (t) => {
+					if (!t.currentTarget.hasPointerCapture(t.pointerId)) return;
+					let n = Math.round(p(t) * u);
+					c(null), !i && n !== o && a(e[n].id);
+				},
+				onLostPointerCapture: () => c(null),
+				onChange: (t) => {
+					s === null && a(e[t.target.valueAsNumber].id);
+				}
 			})]
 		})]
 	}) : null;

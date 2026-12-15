@@ -33,6 +33,23 @@ final class NativeBridge {
     private volatile boolean closed;
     private volatile String replySession = "";
 
+    /** Match both system bars to the theme selected in the bundled page. */
+    @JavascriptInterface
+    public void setDarkMode(boolean dark) {
+        activity.runOnUiThread(() -> {
+            if (closed || activity.isDestroyed()) return;
+            android.view.Window window = activity.getWindow();
+            int background = dark ? 0xff151517 : 0xffffffff;
+            window.setStatusBarColor(background);
+            window.setNavigationBarColor(background);
+            android.view.View decor = window.getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            int light = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(dark ? flags & ~light : flags | light);
+        });
+    }
+
     @JavascriptInterface
     public void setReplySession(String session) {
         replySession = session != null && session.length() <= 128 ? session : "";

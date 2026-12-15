@@ -1,4 +1,4 @@
-import { useId, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useId, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './reasoning-slider.css'
 
@@ -65,23 +65,53 @@ type SliderProps = {
 export function ReasoningSlider({ levels, value, defaultValue, model, disabled, onChange }: SliderProps) {
   useNames()
   const index = Math.max(0, levels.findIndex(level => level.id === value))
+  const [preview, setPreview] = useState<number | null>(null)
+  const rail = useRef<HTMLDivElement>(null)
+  const last = levels.length - 1
+  const progress = preview ?? index / Math.max(1, last)
+  const nearest = Math.round(progress * last)
+  function position(event: PointerEvent<HTMLInputElement>) {
+    const { left, width } = rail.current!.getBoundingClientRect()
+    return Math.max(0, Math.min(1, (event.clientX - left) / Math.max(1, width)))
+  }
   const label = (level: Choice) => reasoningLabel(level.id, level.name)
   if (!levels.length) return null
   return <div className="reasoning-card" role="group" aria-label={copy.title}
     onKeyDown={event => { if (!['Escape', 'Tab'].includes(event.key)) event.stopPropagation() }}>
     <div className="reasoning-heading">
       <span aria-hidden="true" />
-      <div className="reasoning-caption"><strong aria-live="polite">{label(levels[index]!)}</strong><span title={model}>{model}</span></div>
+      <div className="reasoning-caption"><strong aria-live="polite" title={label(levels[nearest]!)}>{label(levels[nearest]!)}</strong><span title={model}>{model}</span></div>
       <button type="button" className="reasoning-reset" aria-label={copy.reset} title={copy.reset}
         disabled={disabled || value === defaultValue} onClick={() => onChange(defaultValue)}><svg width="18" height="18" aria-hidden="true"><use href="#dsw-icon-refresh-outline-regular" /></svg></button>
     </div>
-    <div className="reasoning-track" style={{ '--reasoning-fill': levels.length === 1 ? 0 : index / (levels.length - 1) } as CSSProperties}>
-      <div className="reasoning-rail" aria-hidden="true"><div className="reasoning-fill" />
-        <div className="reasoning-ticks">{levels.map((level, i) => <i key={level.id} className={i <= index ? 'filled' : ''} />)}</div>
+    <div className="reasoning-track">
+      <div className="reasoning-rail" aria-hidden="true" ref={rail}>
+        <div className="reasoning-fill" style={{ width: progress * 100 + '%' }} />
+        {levels.map((level, i) => <i key={level.id} className={i <= progress * last ? 'filled' : ''}
+          style={{ left: i / Math.max(1, last) * 100 + '%' }} />)}
+        <div className="reasoning-thumb" style={{ left: progress * 100 + '%' }} />
       </div>
-      <input type="range" min="0" max={Math.max(0, levels.length - 1)} step="1" value={index}
-        disabled={disabled || levels.length < 2} aria-label={copy.title} aria-valuetext={label(levels[index]!)}
-        onChange={event => onChange(levels[Number(event.target.value)]!.id)} />
+      <input type="range" min="0" max={last} step="1" value={nearest}
+        disabled={disabled || last === 0} aria-label={copy.title} aria-valuetext={label(levels[nearest]!)}
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0 || event.currentTarget.disabled) return
+          event.preventDefault()
+          event.currentTarget.setPointerCapture(event.pointerId)
+          setPreview(position(event))
+        }}
+        onPointerMove={event => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) setPreview(position(event))
+        }}
+        onPointerUp={event => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+          const next = Math.round(position(event) * last)
+          setPreview(null)
+          if (!disabled && next !== index) onChange(levels[next]!.id)
+        }}
+        onLostPointerCapture={() => setPreview(null)}
+        onChange={event => {
+          if (preview === null) onChange(levels[event.target.valueAsNumber]!.id)
+        }} />
     </div>
   </div>
 }
