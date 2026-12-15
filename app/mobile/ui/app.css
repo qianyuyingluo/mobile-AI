@@ -516,11 +516,6 @@ body[data-ds-dark-theme] .conversation[data-active] .animation { opacity: .36; }
   gap: 4px;
   width: min(100%, 700px);
   margin: auto;
-  padding: 3px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 65%, transparent);
-  border-radius: 20px;
-  background: var(--dsw-alias-bg-layer-1);
-  box-shadow: 0 2px 12px #00000004;
 }
 
 .composer-actions {
@@ -603,8 +598,41 @@ body[data-ds-dark-theme] .conversation[data-active] .animation { opacity: .36; }
 .viewer-footer span { flex: 1; min-width: 0; text-align: center; overflow-wrap: anywhere; font-size: 12px; }
 .message-assistant[data-streaming] .message-name::after { content: ' · 正在回复'; font-weight: 400; }
 
-.composer textarea {
-  flex: 1 1 auto;
+/* From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/modern-tiger-48
+   MIT License, Copyright (c) vinodjangid07 (Vinod Jangid) */
+.prompt-shell {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px;
+  border-radius: 26px;
+  background: linear-gradient(to bottom, #e3d5ff, #ffe7e7);
+  box-shadow: 2px 2px 10px rgb(0 0 0 / 7.5%);
+}
+@property --prompt-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes prompt-gradient-turn {
+  to { --prompt-angle: 1turn; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prompt-shell {
+    background: conic-gradient(from var(--prompt-angle, 0deg), #c7a4ff, #e3d5ff 25%, #ffaed0 50%, #ffe7e7 75%, #c7a4ff);
+    animation: prompt-gradient-turn 4s linear infinite;
+  }
+}
+.prompt-shell textarea {
+  color-scheme: light;
+  color: #131313;
+  caret-color: #ff5100;
+  font-size: 13.4px;
+  letter-spacing: .8px;
+  line-height: 24px;
   min-height: 44px;
   max-height: min(152px, 24dvh);
   overflow-y: auto;
@@ -612,31 +640,29 @@ body[data-ds-dark-theme] .conversation[data-active] .animation { opacity: .36; }
   touch-action: pan-y;
   resize: none;
   border: 0;
-  border-radius: 10px;
-  padding: 10px 72px 10px 11px;
+  border-radius: 22px;
+  padding: 10px 72px 10px 15px;
   outline: none;
-  background: transparent;
+  background: white;
 }
-.prompt-tools { position: absolute; right: 3px; top: 3px; display: flex; align-items: center; gap: 8px; }
+.prompt-tools { position: absolute; right: 4px; top: 4px; display: flex; align-items: center; gap: 8px; }
 .composer-ready { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-link); }
-.prompt-expand { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dsw-alias-label-secondary); }
+.prompt-expand { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #555; }
 .prompt-expand:active { transform: scale(.94); background: var(--dsw-alias-bg-module-platform); }
 .prompt-expand svg { display: block; width: 18px; height: 18px; }
-.attachment-list { padding-inline-end: 48px; }
 .app[data-composer-expanded] .message-dock {
   position: absolute; inset: calc(64px + env(safe-area-inset-top)) 0 0; z-index: 4;
   display: flex; flex-direction: column;
   background: var(--dsw-alias-bg-layer-1); border-top: 0;
 }
 .app[data-composer-expanded] .composer {
-  flex: 1; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto;
 }
-.app[data-composer-expanded] .prompt-tools { position: static; display: flex; justify-content: flex-end; grid-row: 1; }
-.app[data-composer-expanded] .attachment-list { grid-row: 2; padding-inline-end: 0; }
-.app[data-composer-expanded] textarea { grid-row: 3; height: 100%; min-height: 0; max-height: none; padding-inline-end: 7px; }
-.app[data-composer-expanded] .composer-actions { grid-row: 4; }
+.app[data-composer-expanded] .prompt-shell { grid-row: 2; }
+.app[data-composer-expanded] .prompt-tools { position: static; justify-content: flex-end; background: white; border-radius: 22px 22px 0 0; }
+.app[data-composer-expanded] .prompt-shell textarea { flex: 1; min-height: 0; max-height: none; padding-inline-end: 15px; border-radius: 0 0 22px 22px; }
+.app[data-composer-expanded] .composer-actions { grid-row: 3; }
 
-.composer:focus-within { border-color: var(--dsw-alias-border-selected); }
 .composer .action { background: var(--dsw-alias-button-info-fill); color: var(--dsw-alias-label-on-color); }
 
 .status {
