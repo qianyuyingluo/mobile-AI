@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="./assets/design-platform.css">
   <link rel="stylesheet" href="./assets/picker/model-picker.css">
   <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./preferences.css">
+  <link rel="stylesheet" href="./theme-editor.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -24,6 +26,7 @@
         <button type="button" id="chat-mode" aria-pressed="true">Chat</button>
         <button type="button" id="work-mode" aria-pressed="false">Work</button>
       </nav>
+      <span class="chat-brand" aria-hidden="true">mobile-AI</span>
       <div class="topbar-actions">
         <button type="button" id="desktop-pair" class="control" hidden>手机配对</button>
         <button type="button" id="quick-new-session" class="quick-new" aria-label="新建对话" title="新建对话">＋</button>
@@ -69,8 +72,9 @@
             <svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true">
               <defs><linearGradient id="send-gradient" x1="0" y1="0" x2="1" y2="1">
                 <stop stop-color="#925eff"/><stop offset=".52" stop-color="#c7a4ff"/><stop offset="1" stop-color="#ff79b4"/>
-              </linearGradient></defs>
-              <path fill="url(#send-gradient)" d="M21.9 2.1c-.4-.4-1-.5-1.5-.3L2.6 9.1c-1.2.5-1.2 2.2.1 2.7l6.6 2.3L18 6l-8.1 8.7 2.3 6.6c.5 1.3 2.2 1.3 2.7.1l7.3-17.8c.2-.5.1-1.1-.3-1.5Z"/>
+              </linearGradient>
+                <path id="chat-plane" d="M21.9 2.1c-.4-.4-1-.5-1.5-.3L2.6 9.1c-1.2.5-1.2 2.2.1 2.7l6.6 2.3L18 6l-8.1 8.7 2.3 6.6c.5 1.3 2.2 1.3 2.7.1l7.3-17.8c.2-.5.1-1.1-.3-1.5Z"/></defs>
+              <use href="#chat-plane" fill="url(#send-gradient)"/>
             </svg>
           </button>
         </div>
@@ -100,73 +104,242 @@
   </main>
 
   <dialog id="sidebar" class="sidebar" aria-labelledby="sidebar-title">
-    <div class="sidebar-header">
-      <button type="button" class="brand" aria-label="收起会话侧边栏" data-close autofocus>
-        <svg class="brand-gear" aria-hidden="true" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox=".5 .5 15 15" fill="none" stroke-width="1"><path vector-effect="non-scaling-stroke" d="M8 9.75012C8.9665 9.75012 9.75 8.96662 9.75 8.00012C9.75 7.03362 8.9665 6.25012 8 6.25012C7.0335 6.25012 6.25 7.03362 6.25 8.00012C6.25 8.96662 7.0335 9.75012 8 9.75012Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M13.0107 7.79377C12.9505 7.89401 12.9205 7.94413 12.9205 7.99951C12.9205 8.0549 12.9505 8.10502 13.0106 8.20528L13.9849 9.83006C14.045 9.93029 14.0751 9.9804 14.0751 10.0358C14.0751 10.0911 14.045 10.1413 13.9849 10.2415L13.0037 11.8777C12.9468 11.9726 12.9184 12.0201 12.8725 12.0461C12.8267 12.072 12.7713 12.072 12.6607 12.072H10.6704C10.5598 12.072 10.5045 12.072 10.4586 12.098C10.4128 12.1239 10.3843 12.1714 10.3274 12.2662L9.33825 13.9142C9.28133 14.009 9.25287 14.0564 9.20703 14.0823C9.16118 14.1083 9.10588 14.1083 8.99529 14.1083H7.00486C6.89426 14.1083 6.83896 14.1083 6.79312 14.0823C6.74727 14.0564 6.71881 14.009 6.6619 13.9142L5.67273 12.2662C5.61581 12.1714 5.58735 12.1239 5.54151 12.098C5.49566 12.072 5.44036 12.072 5.32977 12.072H3.33945C3.2288 12.072 3.17347 12.072 3.12761 12.0461C3.08176 12.0201 3.0533 11.9726 2.9964 11.8777L2.0152 10.2415C1.9551 10.1413 1.92505 10.0911 1.92505 10.0358C1.92505 9.9804 1.9551 9.93029 2.0152 9.83006L2.98951 8.20528C3.04963 8.10502 3.07969 8.0549 3.07969 7.99951C3.07968 7.94413 3.04961 7.89401 2.98946 7.79377L2.01529 6.17011C1.95514 6.06987 1.92507 6.01975 1.92507 5.96437C1.92506 5.90899 1.95512 5.85886 2.01524 5.7586L2.9964 4.1224C3.0533 4.0275 3.08176 3.98005 3.12761 3.95408C3.17347 3.92811 3.2288 3.92811 3.33945 3.92811H5.32977C5.44036 3.92811 5.49566 3.92811 5.54151 3.90216C5.58735 3.87621 5.61581 3.82879 5.67273 3.73397L6.6619 2.08599C6.71881 1.99116 6.74727 1.94375 6.79312 1.9178C6.83896 1.89185 6.89426 1.89185 7.00486 1.89185H8.99529C9.10588 1.89185 9.16118 1.89185 9.20703 1.9178C9.25287 1.94375 9.28133 1.99116 9.33825 2.08599L10.3274 3.73397C10.3843 3.82879 10.4128 3.87621 10.4586 3.90216C10.5045 3.92811 10.5598 3.92811 10.6704 3.92811H12.6607C12.7713 3.92811 12.8267 3.92811 12.8725 3.95408C12.9184 3.98005 12.9468 4.0275 13.0037 4.1224L13.9849 5.7586C14.045 5.85886 14.0751 5.90899 14.0751 5.96437C14.0751 6.01975 14.045 6.06987 13.9849 6.17011L13.0107 7.79377Z" stroke="currentColor" stroke-miterlimit="10"></path></svg>
-        <span id="sidebar-title">mobile-AI</span>
-      </button>
-      <button type="button" class="sidebar-icon" aria-label="收起侧边栏" title="收起侧边栏" data-close>×</button>
-    </div>
-    <button type="button" id="new-session" class="control sidebar-new">新会话</button>
-    <div class="session-context" id="session-context"></div>
-    <nav class="mode-switch" aria-label="会话列表">
-      <button type="button" id="chat-history">聊天记录</button>
-      <button type="button" id="work-history">电脑会话</button>
-    </nav>
-    <button type="button" id="open-library" class="control sidebar-settings" hidden>项目与工作区</button>
-    <nav class="sidebar-history" aria-labelledby="sidebar-group">
-      <h2 id="sidebar-group" class="sidebar-label">会话</h2>
-      <p id="sidebar-project" class="sidebar-project"></p>
-      <ul id="sidebar-sessions" class="sidebar-sessions"></ul>
-      <p id="sidebar-empty" class="sidebar-label" hidden>还没有会话</p>
-      <h2 id="recent-header" class="sidebar-label sidebar-recent" hidden>电脑端近期会话</h2>
-      <ul id="recent-sessions" class="sidebar-sessions" aria-labelledby="recent-header"></ul>
-      <p id="recent-empty" class="sidebar-label" hidden>当前项目暂无可续聊的电脑会话</p>
-    </nav>
-    <p id="sidebar-error" class="form-error" role="alert" hidden></p>
-    <!-- From Uiverse.io by RiccardoRapelli - https://uiverse.io/RiccardoRapelli/jolly-chicken-91
-         MIT License, Copyright (c) RiccardoRapelli (Riccardo Rapelli) -->
-    <label class="theme-preference">
-      深色模式
-      <span class="theme-switch">
-        <input id="dark-mode" type="checkbox" role="switch">
-        <span class="theme-sky" aria-hidden="true">
-          <span class="theme-sun">
-            <svg viewBox="0 0 26 26" width="26" height="26">
-              <g fill="white" fill-opacity=".1">
-                <circle cx="13.5" cy="13.5" r="21.5"/>
-                <circle cx="14.5" cy="14.5" r="27.5"/>
-                <circle cx="12" cy="12" r="30"/>
-              </g>
-              <g class="theme-craters" fill="gray">
-                <circle cx="13" cy="6" r="3"/>
-                <circle cx="7" cy="15" r="5"/>
-                <circle cx="17.5" cy="19.5" r="1.5"/>
-              </g>
-              <g class="theme-clouds" fill="#ccc">
-                <circle cx="50" cy="35" r="20"/>
-                <circle cx="54" cy="20" r="10"/>
-                <circle cx="33" cy="39" r="15"/>
-              </g>
-              <g class="theme-clouds" fill="#eee">
-                <circle cx="56" cy="38" r="20"/>
-                <circle cx="58" cy="24" r="10"/>
-                <circle cx="37" cy="41" r="15"/>
-              </g>
+    <div class="sidebar-content">
+      <div class="sidebar-header">
+        <button type="button" class="brand" id="sidebar-brand" aria-label="打开设置" autofocus>
+          <svg class="brand-gear" aria-hidden="true" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox=".5 .5 15 15" fill="none" stroke-width="1"><path vector-effect="non-scaling-stroke" d="M8 9.75012C8.9665 9.75012 9.75 8.96662 9.75 8.00012C9.75 7.03362 8.9665 6.25012 8 6.25012C7.0335 6.25012 6.25 7.03362 6.25 8.00012C6.25 8.96662 7.0335 9.75012 8 9.75012Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M13.0107 7.79377C12.9505 7.89401 12.9205 7.94413 12.9205 7.99951C12.9205 8.0549 12.9505 8.10502 13.0106 8.20528L13.9849 9.83006C14.045 9.93029 14.0751 9.9804 14.0751 10.0358C14.0751 10.0911 14.045 10.1413 13.9849 10.2415L13.0037 11.8777C12.9468 11.9726 12.9184 12.0201 12.8725 12.0461C12.8267 12.072 12.7713 12.072 12.6607 12.072H10.6704C10.5598 12.072 10.5045 12.072 10.4586 12.098C10.4128 12.1239 10.3843 12.1714 10.3274 12.2662L9.33825 13.9142C9.28133 14.009 9.25287 14.0564 9.20703 14.0823C9.16118 14.1083 9.10588 14.1083 8.99529 14.1083H7.00486C6.89426 14.1083 6.83896 14.1083 6.79312 14.0823C6.74727 14.0564 6.71881 14.009 6.6619 13.9142L5.67273 12.2662C5.61581 12.1714 5.58735 12.1239 5.54151 12.098C5.49566 12.072 5.44036 12.072 5.32977 12.072H3.33945C3.2288 12.072 3.17347 12.072 3.12761 12.0461C3.08176 12.0201 3.0533 11.9726 2.9964 11.8777L2.0152 10.2415C1.9551 10.1413 1.92505 10.0911 1.92505 10.0358C1.92505 9.9804 1.9551 9.93029 2.0152 9.83006L2.98951 8.20528C3.04963 8.10502 3.07969 8.0549 3.07969 7.99951C3.07968 7.94413 3.04961 7.89401 2.98946 7.79377L2.01529 6.17011C1.95514 6.06987 1.92507 6.01975 1.92507 5.96437C1.92506 5.90899 1.95512 5.85886 2.01524 5.7586L2.9964 4.1224C3.0533 4.0275 3.08176 3.98005 3.12761 3.95408C3.17347 3.92811 3.2288 3.92811 3.33945 3.92811H5.32977C5.44036 3.92811 5.49566 3.92811 5.54151 3.90216C5.58735 3.87621 5.61581 3.82879 5.67273 3.73397L6.6619 2.08599C6.71881 1.99116 6.74727 1.94375 6.79312 1.9178C6.83896 1.89185 6.89426 1.89185 7.00486 1.89185H8.99529C9.10588 1.89185 9.16118 1.89185 9.20703 1.9178C9.25287 1.94375 9.28133 1.99116 9.33825 2.08599L10.3274 3.73397C10.3843 3.82879 10.4128 3.87621 10.4586 3.90216C10.5045 3.92811 10.5598 3.92811 10.6704 3.92811H12.6607C12.7713 3.92811 12.8267 3.92811 12.8725 3.95408C12.9184 3.98005 12.9468 4.0275 13.0037 4.1224L13.9849 5.7586C14.045 5.85886 14.0751 5.90899 14.0751 5.96437C14.0751 6.01975 14.045 6.06987 13.9849 6.17011L13.0107 7.79377Z" stroke="currentColor" stroke-miterlimit="10"></path></svg>
+          <span id="sidebar-title">mobile-AI</span>
+        </button>
+        <button type="button" class="sidebar-icon" aria-label="收起侧边栏" title="收起侧边栏" data-close>×</button>
+      </div>
+      <button type="button" id="new-session" class="control sidebar-new">新会话</button>
+      <div class="session-context" id="session-context"></div>
+      <nav class="mode-switch" aria-label="会话列表">
+        <button type="button" id="chat-history">聊天记录</button>
+        <button type="button" id="work-history">电脑会话</button>
+      </nav>
+      <button type="button" id="open-library" class="control sidebar-settings" hidden>项目与工作区</button>
+      <nav class="sidebar-history" aria-labelledby="sidebar-group">
+        <h2 id="sidebar-group" class="sidebar-label">会话</h2>
+        <p id="sidebar-project" class="sidebar-project"></p>
+        <ul id="sidebar-sessions" class="sidebar-sessions"></ul>
+        <p id="sidebar-empty" class="sidebar-label" hidden>还没有会话</p>
+        <h2 id="recent-header" class="sidebar-label sidebar-recent" hidden>电脑端近期会话</h2>
+        <ul id="recent-sessions" class="sidebar-sessions" aria-labelledby="recent-header"></ul>
+        <p id="recent-empty" class="sidebar-label" hidden>当前项目暂无可续聊的电脑会话</p>
+      </nav>
+      <p id="sidebar-error" class="form-error" role="alert" hidden></p>
+      <label id="legacy-ui-row" class="theme-preference" hidden>新版 UI<input type="checkbox" class="pref-toggle" role="switch" id="legacy-ui"></label>
+      <!-- From Uiverse.io by RiccardoRapelli - https://uiverse.io/RiccardoRapelli/jolly-chicken-91
+           MIT License, Copyright (c) RiccardoRapelli (Riccardo Rapelli) -->
+      <label class="theme-preference">
+        深色模式
+        <span class="theme-switch">
+          <input id="dark-mode" type="checkbox" role="switch">
+          <span class="theme-sky" aria-hidden="true">
+            <span class="theme-sun">
+              <svg viewBox="0 0 26 26" width="26" height="26">
+                <g fill="white" fill-opacity=".1">
+                  <circle cx="13.5" cy="13.5" r="21.5"/>
+                  <circle cx="14.5" cy="14.5" r="27.5"/>
+                  <circle cx="12" cy="12" r="30"/>
+                </g>
+                <g class="theme-craters" fill="gray">
+                  <circle cx="13" cy="6" r="3"/>
+                  <circle cx="7" cy="15" r="5"/>
+                  <circle cx="17.5" cy="19.5" r="1.5"/>
+                </g>
+                <g class="theme-clouds" fill="#ccc">
+                  <circle cx="50" cy="35" r="20"/>
+                  <circle cx="54" cy="20" r="10"/>
+                  <circle cx="33" cy="39" r="15"/>
+                </g>
+                <g class="theme-clouds" fill="#eee">
+                  <circle cx="56" cy="38" r="20"/>
+                  <circle cx="58" cy="24" r="10"/>
+                  <circle cx="37" cy="41" r="15"/>
+                </g>
+              </svg>
+            </span>
+            <svg class="theme-stars" viewBox="0 0 60 34" fill="white">
+              <defs><path id="theme-star" d="M0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 10 10 10 0C10 10 10 10 0 10Z"/></defs>
+              <use href="#theme-star" x="3" y="2"/>
+              <g transform="translate(3 16) scale(.3)"><use href="#theme-star"/></g>
+              <g transform="translate(10 20) scale(.6)"><use href="#theme-star"/></g>
+              <g transform="translate(18 0) scale(.9)"><use href="#theme-star"/></g>
             </svg>
           </span>
-          <svg class="theme-stars" viewBox="0 0 60 34" fill="white">
-            <defs><path id="theme-star" d="M0 10C10 10 10 10 10 20C10 10 10 10 20 10C10 10 10 10 10 0C10 10 10 10 0 10Z"/></defs>
-            <use href="#theme-star" x="3" y="2"/>
-            <g transform="translate(3 16) scale(.3)"><use href="#theme-star"/></g>
-            <g transform="translate(10 20) scale(.6)"><use href="#theme-star"/></g>
-            <g transform="translate(18 0) scale(.9)"><use href="#theme-star"/></g>
-          </svg>
         </span>
-      </span>
+      </label>
+      <button type="button" id="legacy-export" class="control sidebar-settings" hidden>导出聊天记录</button>
+      <button type="button" id="open-preferences" class="control sidebar-settings" aria-controls="preferences">设置</button>
+      <button type="button" id="oppo-live-updates" class="control" hidden>OPPO 实况通知</button>
+      <button type="button" id="open-settings" class="control sidebar-settings">模型与记忆设置</button>
+    </div>
+  </dialog>
+
+  <dialog id="preferences" aria-labelledby="pref-title" aria-modal="true">
+    <div class="pref-content">
+      <header class="pref-header">
+        <button type="button" aria-label="返回会话列表" data-close autofocus data-icon="back"></button>
+        <h2 id="pref-title">设置</h2>
+      </header>
+      <button type="button" class="pref-card pref-brand" id="pref-about">
+        <span class="pref-logo"><svg viewBox="0 0 32 32" aria-hidden="true">
+          <defs><linearGradient id="pref-plane" x1="1" y1="0" x2=".6" y2="1">
+            <stop stop-color="#a080ff"/><stop offset="1" stop-color="#fface0"/>
+          </linearGradient></defs>
+          <path id="pref-wing" fill="url(#pref-plane)" d="M3 13 27 3Q30 2 29 5L19 29Q18 31 17 29L13 19 24 8 11 17 3 15Q1 14 3 13"/>
+        </svg></span>
+        <span><strong id="pref-name"></strong><small>AI 助手与个性化设置</small></span>
+      </button>
+      <button type="button" class="pref-card pref-preview" id="pref-preview" aria-haspopup="dialog" aria-controls="theme-picker">
+        <span><strong data-icon="spark">主题预览</strong><small id="pref-current-theme"></small></span>
+        <span class="pref-art" aria-hidden="true">
+          <span><svg viewBox="0 0 32 32"><use href="#pref-wing"/></svg>•••</span>
+          <span><svg viewBox="0 0 32 32"><use href="#pref-wing"/></svg>•••</span>
+        </span>
+      </button>
+      <h3 data-icon="palette">外观与主题</h3>
+      <div class="pref-card">
+        <label class="pref-row" data-icon="layout">新版 UI<input id="modern-ui" type="checkbox" class="pref-toggle" role="switch" checked></label>
+        <div id="pref-theme"></div>
+        <label class="pref-row" data-icon="screen">跟随系统<input id="system-theme" type="checkbox" class="pref-toggle" role="switch"></label>
+        <label class="pref-row pref-link" data-icon="font">字体大小
+          <select id="pref-size" aria-label="聊天字体大小"><option value="small">较小</option><option value="normal">标准</option><option value="large">较大</option><option value="xl">特大</option></select>
+        </label>
+      </div>
+      <h3 data-icon="spark">AI 与模型</h3>
+      <div class="pref-card">
+        <button class="pref-row pref-link" id="pref-model" data-icon="bot">模型设置</button>
+        <label class="pref-row" data-icon="thought"><span>思考内容显示<small>显示模型的推理与分析过程</small></span><input id="pref-thought" type="checkbox" class="pref-toggle" role="switch"></label>
+        <button class="pref-row pref-link" id="pref-memory" data-icon="layers"><span>长期记忆<small>管理 AI 记住的偏好与重要信息</small></span></button>
+      </div>
+      <section id="pref-notifications">
+        <h3 data-icon="bell">通知</h3>
+        <div class="pref-card">
+          <label class="pref-row" data-icon="phone"><span>OPPO 实况通知<small>在系统中显示回复进度</small></span><input id="pref-live" type="checkbox" class="pref-toggle" role="switch"></label>
+          <button class="pref-row pref-link" id="pref-alerts" data-icon="bell"><span>消息通知<small>管理系统通知权限和提醒方式</small></span></button>
+        </div>
+      </section>
+      <h3 data-icon="shield">隐私与数据</h3>
+      <div class="pref-card">
+        <button class="pref-row pref-link" id="pref-history" data-icon="chat"><span>聊天记录管理<small>查看和删除本机聊天记录</small></span></button>
+        <button class="pref-row pref-link" id="pref-transcript" data-icon="download"><span>导出聊天记录<small>选择单个会话或全部本机聊天</small></span></button>
+        <button class="pref-row pref-link" id="pref-cache" data-icon="brush"><span>清理缓存<small>保留聊天记录和设置</small></span></button>
+        <button class="pref-row pref-link" id="pref-import" data-icon="upload"><span>导入记忆<small>从 JSON 备份中合并长期记忆</small></span></button>
+        <button class="pref-row pref-link" id="pref-export" data-icon="download"><span>导出数据<small>导出本机聊天记录和长期记忆（JSON）</small></span></button>
+      </div>
+      <h3 data-icon="info">关于</h3>
+      <div class="pref-card">
+        <button class="pref-row pref-link" id="pref-version" data-icon="layers">版本信息<span></span></button>
+        <button class="pref-row pref-link" id="pref-help" data-icon="help">使用帮助</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="theme-picker" aria-labelledby="theme-heading" aria-describedby="theme-intro">
+    <header>
+      <div><h2 id="theme-heading">个性化主题</h2><p id="theme-intro">选择你喜欢的界面风格</p></div>
+      <button type="button" aria-label="关闭主题预览" data-close autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <div id="pref-samples"></div>
+    <template id="theme-sample">
+      <button type="button">
+        <span class="sample-frame" aria-hidden="true">
+          <span class="sample-chat">
+            <span class="sample-nav"><i></i>mobile-AI<b>＋</b></span>
+            <span class="sample-question">今天有什么安排？</span>
+            <span class="sample-answer">晚上好，樱洛。</span>
+            <span class="sample-lines"></span>
+            <span class="sample-input">输入消息…<svg viewBox="0 0 24 24"><use href="#chat-plane"/></svg></span>
+          </span>
+        </span>
+        <span class="sample-name"><strong></strong> <span lang="en"></span></span>
+        <span class="sample-description"></span>
+      </button>
+    </template>
+  </dialog>
+  <dialog id="theme-editor" aria-labelledby="diy-title">
+    <header class="diy-head">
+      <h2 id="diy-title">DIY 主题编辑器</h2>
+      <button id="diy-reset" type="button">重置</button>
+    </header>
+    <div class="diy-body">
+      <div id="diy-preview" data-palette="custom" aria-label="聊天预览">
+        <strong>mobile-AI</strong>
+        <span class="diy-message">晚上好喵！</span>
+        <span class="diy-answer">晚上好，今天想做些什么呢？</span>
+        <div class="diy-input" aria-hidden="true">
+          <span>＋</span>输入消息…
+          <svg viewBox="0 0 24 24"><use href="#chat-plane"/></svg>
+        </div>
+      </div>
+      <div class="diy-colors" id="diy-primary">
+        <div>主色<button type="button" aria-label="主色选色器"></button></div>
+        <div role="group" aria-label="主色预设"></div>
+      </div>
+      <div class="diy-colors" id="diy-secondary">
+        <div>重点色<button type="button" aria-label="重点色选色器"></button></div>
+        <div role="group" aria-label="重点色预设"></div>
+      </div>
+      <label class="diy-range">输入框边框宽度<output for="diy-width"></output>
+        <input id="diy-width" type="range" min="0" max="8" step="0.5">
+      </label>
+      <label class="diy-range">组件圆角<output for="diy-radius"></output>
+        <input id="diy-radius" type="range" min="0" max="32">
+      </label>
+      <label class="diy-range">光晕强度<output for="diy-glow"></output>
+        <input id="diy-glow" type="range" min="0" max="100">
+      </label>
+      <div class="diy-background" role="group" aria-label="背景明暗">
+        <button type="button" id="diy-light">浅色背景</button>
+        <button type="button" id="diy-dark">深色背景</button>
+      </div>
+    </div>
+    <footer class="pref-actions">
+      <button type="button" class="control" data-close>取消</button>
+      <button type="button" class="action" id="diy-apply">保存并应用</button>
+    </footer>
+  </dialog>
+  <dialog id="color-picker" aria-labelledby="color-title">
+    <h2 id="color-title">选择颜色</h2>
+    <div id="color-field" aria-hidden="true"><span></span></div>
+    <input type="range" id="color-hue" min="0" max="359" aria-label="色相">
+    <label class="color-code"><span></span>HEX
+      <input id="color-hex" type="text" maxlength="7" pattern="#?[0-9a-fA-F]{6}" required spellcheck="false" autocomplete="off" aria-label="六位十六进制色值">
     </label>
-    <button type="button" id="oppo-live-updates" class="control" hidden>OPPO 实况通知</button>
-    <button type="button" id="open-settings" class="control sidebar-settings">模型与记忆设置</button>
+    <footer class="pref-actions">
+      <button type="button" class="control" data-close>取消</button>
+      <button type="button" class="action" id="color-apply">确定</button>
+    </footer>
+  </dialog>
+  <dialog id="transcript-export" aria-labelledby="export-title">
+    <form id="transcript-form">
+      <h2 id="export-title">导出聊天记录</h2>
+      <label for="export-scope">选择本机会话</label>
+      <select id="export-scope"></select>
+      <fieldset>
+        <legend>文件格式</legend>
+        <div>
+          <label><input type="radio" name="format" value="md" checked>Markdown</label>
+          <label><input type="radio" name="format" value="txt">TXT</label>
+          <label><input type="radio" name="format" value="json">JSON</label>
+        </div>
+      </fieldset>
+      <label class="export-option">包含思考内容<input type="checkbox" class="pref-toggle" role="switch" id="export-thought"></label>
+      <p>只导出当前显示的消息版本，附件仅保留文件名。文件未加密，请妥善保管。</p>
+      <div class="pref-actions">
+        <button type="button" class="control" data-close>取消</button>
+        <button type="submit" class="action">导出</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="pref-detail" aria-labelledby="pref-heading">
+    <h2 id="pref-heading"></h2>
+    <p id="pref-description"></p>
+    <div class="pref-actions"><button class="control" data-close>关闭</button><button class="control" id="pref-confirm">确定</button></div>
   </dialog>
 
   <dialog id="desktop-library" aria-labelledby="library-title">
@@ -222,7 +395,7 @@
 
   <div id="model-settings"></div>
   <dialog id="chat-memory" aria-labelledby="memory-title">
-    <div class="dialog-head"><h2 id="memory-title">Chat 记忆</h2><button type="button" class="control" data-close>关闭</button></div>
+    <div class="dialog-head"><h2 id="memory-title">Chat 记忆</h2><button type="button" id="memory-import" class="control">导入记忆</button><button type="button" class="control" data-close>关闭</button></div>
     <form id="memory-form" class="fields">
       <p>仅用于手机 Chat，不读取或同步 Work。开启后，全文随 Chat 请求发送给你选择的模型。</p>
       <label class="memory-toggle"><input id="memory-enabled" type="checkbox">开启文本记忆</label>
@@ -242,6 +415,23 @@
         <button type="button" id="memory-cancel-clear" class="control">取消</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="memory-import-dialog" aria-labelledby="import-title">
+    <div class="dialog-head">
+      <h2 id="import-title">导入记忆</h2>
+      <button type="button" class="control" data-close>关闭</button>
+    </div>
+    <div class="fields">
+      <p>选择「导出数据」生成的 JSON 备份。只合并新的固定记忆和自动记忆，保留本机聊天记录和记忆开关。</p>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+      <button type="button" class="control" id="import-choose">选择备份文件</button>
+      <p id="import-status" role="status"></p>
+      <div id="import-preview" hidden>
+        <section><strong>新增固定记忆</strong><p id="import-fixed"></p></section>
+        <section><strong id="import-auto-title"></strong><ol id="import-auto"></ol></section>
+      </div>
+      <button type="button" id="import-confirm" class="action" hidden>确认合并</button>
+    </div>
   </dialog>
   <dialog id="work-settings" aria-labelledby="work-settings-title">
     <div class="dialog-head">

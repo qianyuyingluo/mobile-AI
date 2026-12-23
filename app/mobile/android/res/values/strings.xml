@@ -5,8 +5,8 @@
     <bool name="companion_enabled">true</bool>
     <style name="Yingluo" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#ffffff</item>
-        <item name="android:statusBarColor">#ffffff</item>
-        <item name="android:navigationBarColor">#ffffff</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>

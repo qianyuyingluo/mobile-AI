@@ -5,7 +5,13 @@ import android.content.Intent;
 import android.content.ClipData;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.webkit.ValueCallback;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -22,6 +28,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class MainActivity extends Activity {
+    private static final int CHAT_EXPORT = 4;
+    private String pendingExport;
     private static final int FILE_CHOOSER = 1;
     private static final int CAMERA_PERMISSION = 2;
     private static final String ORIGIN_HOST = "app.yingluo.invalid";
@@ -35,6 +43,7 @@ public final class MainActivity extends Activity {
     private WebView view;
     private NativeBridge bridge;
     private boolean ready;
+    private int safeTop, safeBottom;
     private Uri pendingPair;
     private ValueCallback<Uri[]> fileChooser;
     private PermissionRequest cameraRequest;
@@ -62,6 +71,58 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); OppoReplyService.visibility(true); }
     @Override protected void onPause() { OppoReplyService.visibility(false); super.onPause(); }
+
+    private void attachEdgeToEdge() {
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(attrs);
+        }
+        if (Build.VERSION.SDK_INT >= 29) window.setStatusBarContrastEnforced(false);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(view);
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false);
+            window.setNavigationBarContrastEnforced(false);
+            frame.setOnApplyWindowInsetsListener((root, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                // Resize the WebView for the keyboard only. Its background extends under both bars.
+                root.setPadding(bars.left, 0, bars.right, keyboard);
+                updateSafeArea(bars.top, Math.max(0, bars.bottom - keyboard));
+                return WindowInsets.CONSUMED;
+            });
+        } else {
+            // Keep the platform's adjustResize behavior and bottom navigation on older Android.
+            View decor = window.getDecorView();
+            decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+            frame.setOnApplyWindowInsetsListener((root, insets) -> {
+                updateSafeArea(insets.getSystemWindowInsetTop(), 0);
+                return insets;
+            });
+        }
+        setContentView(frame);
+    }
+
+    private void updateSafeArea(int top, int bottom) {
+        if (top == safeTop && bottom == safeBottom) return;
+        safeTop = top;
+        safeBottom = bottom;
+        publishSafeArea();
+    }
+
+    private void publishSafeArea() {
+        if (!ready) return;
+        float density = getResources().getDisplayMetrics().density;
+        view.evaluateJavascript("document.documentElement.style.setProperty('--android-top','"
+                + safeTop / density + "px');document.documentElement.style.setProperty('--android-bottom','"
+                + safeBottom / density + "px')", null);
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -142,13 +203,14 @@ public final class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView sender, String url) {
                 ready = trustedPage(Uri.parse(url));
+                publishSafeArea();
                 forwardPairLink();
                 forwardReply();
             }
         });
         bridge = new NativeBridge(this, view);
         view.addJavascriptInterface(bridge, "YingluoNative");
-        setContentView(view);
+        attachEdgeToEdge();
         acceptPairLink(getIntent());
         view.loadUrl(HOME);
     }
@@ -173,9 +235,42 @@ public final class MainActivity extends Activity {
         }
     }
 
+    void chooseExportFile(String content, String format) {
+        if (pendingExport != null) return;
+        String mime;
+        String prefix = "mobile-AI-chats-";
+        switch (format) {
+            case "md": mime = "text/markdown"; break;
+            case "txt": mime = "text/plain"; break;
+            case "json": mime = "application/json"; break;
+            case "backup": mime = "application/json"; format = "json"; prefix = "mobile-AI-"; break;
+            default: bridge.toast("不支持的导出格式"); return;
+        }
+        pendingExport = content;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
+                    .putExtra(Intent.EXTRA_TITLE, prefix + java.time.LocalDate.now() + "." + format), CHAT_EXPORT);
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            pendingExport = null;
+            bridge.toast("无法打开系统文件选择器");
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CHAT_EXPORT) {
+            String content = pendingExport;
+            pendingExport = null;
+            if (resultCode == RESULT_OK) {
+                Uri destination = data == null ? null : data.getData();
+                if (content != null && destination != null && "content".equals(destination.getScheme())) {
+                    bridge.saveExport(destination, content);
+                } else bridge.toast("导出中断，请重试");
+            }
+            return;
+        }
         if (requestCode != FILE_CHOOSER) return;
         ClipData clip = resultCode == RESULT_OK && data != null ? data.getClipData() : null;
         Uri[] picked = WebChromeClient.FileChooserParams.parseResult(resultCode, data);

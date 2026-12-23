@@ -1,23 +1,37 @@
 // One interruptible spring owns each panel's visible position, including drag release.
-export function panelMotion(panel, { axis = 'y', mask, handle, onDismiss, onClosed }) {
+export function panelMotion(panel, { axis = 'y', mask, conversation, handle, onDismiss, onClosed }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let value = 1, velocity = 0, target = 1, frame = 0, previous = 0, drag
-  // The model settings sheet has its own mask. Animate both compositor layers
-  // together while leaving the main thread free for WebView and React work.
   let flight
-  const transform = v => `translate${axis.toUpperCase()}(${(axis === 'x' ? -1 : 1) * v * 100}%)`
   const size = () => axis === 'x' ? panel.offsetWidth : panel.offsetHeight
+  const push = conversation && !reduced.matches && matchMedia('(max-width: 980px)').matches
+  // Reuse exactly the same geometry for direct manipulation and release.
+  // v = 1 when closed, 0 when open. The list travels less than the front page.
+  const layers = [
+    [panel, v => ({
+      transform: reduced.matches ? 'none' : axis === 'x' ? `translateX(${-100 * v}%)` : `translateY(${100 * v}%)`,
+      opacity: reduced.matches ? 1 - v : 1,
+    })],
+  ]
+  if (mask) layers.push([mask, v => ({ opacity: 1 - v })])
+  if (push) {
+    layers.push([panel.querySelector('.sidebar-content'), v => ({
+      transform: `translateX(${74 * v}%)`, opacity: 1 - .32 * v,
+    })])
+    layers.push([conversation, v => ({
+      transform: `translateX(calc(var(--drawer-width) * ${1 - v})) scale(${1 - .05 * (1 - v)})`,
+      borderRadius: `${24 * (1 - v)}px`,
+    })])
+  }
   function paint() {
-    panel.style.transform = reduced.matches ? 'none' : transform(value)
-    panel.style.opacity = reduced.matches ? String(1 - value) : '1'
-    if (mask) mask.style.opacity = String(1 - Math.max(0, Math.min(1, value)))
-    else panel.style.setProperty('--panel-progress', String(1 - Math.max(0, Math.min(1, value))))
+    for (const [element, style] of layers) Object.assign(element.style, style(value))
+    if (!mask) panel.style.setProperty('--panel-progress', String(1 - Math.max(0, Math.min(1, value))))
   }
   function tick(time) {
     const dt = Math.min((time - previous) / 1000 || .016, .032)
     previous = time
     // Critical damping: fast arrival without bounce. The current velocity survives retargeting.
-    const omega = reduced.matches ? 36 : 23
+    const omega = push || reduced.matches ? 36 : 23
     const offset = value - target, decay = Math.exp(-omega * dt)
     const carry = velocity + omega * offset
     value = target + (offset + carry * dt) * decay
@@ -32,22 +46,22 @@ export function panelMotion(panel, { axis = 'y', mask, handle, onDismiss, onClos
   }
   function interruptFlight() {
     if (!flight) return
-    const { slide, shade, sample } = flight
+    const { slide, animations, sample } = flight
     const point = sample(Number(slide.currentTime || 0) / 1000)
     value = point.position
     velocity = point.speed
     slide.onfinish = null
-    slide.cancel(); shade.cancel()
+    for (const animation of animations) animation.cancel()
     flight = null
     paint()
   }
-  function animateSheet(next) {
+  function animateLayers(next) {
     if (flight && target === next) return
     interruptFlight()
     target = next
-    const omega = reduced.matches ? 36 : 23
+    const omega = push || reduced.matches ? 36 : 23
     const offset = value - next, carry = velocity + omega * offset
-    const duration = reduced.matches ? 140 : 380
+    const duration = reduced.matches ? 140 : push ? 240 : 380
     const sample = seconds => {
       const decay = Math.exp(-omega * seconds)
       return { position: Math.max(0, Math.min(1, next + (offset + carry * seconds) * decay)),
@@ -55,23 +69,22 @@ export function panelMotion(panel, { axis = 'y', mask, handle, onDismiss, onClos
     }
     const positions = Array.from({ length: 25 }, (_, i) =>
       i === 24 ? next : sample(duration * i / 24000).position)
-    const fades = positions.map(v => ({ opacity: 1 - v }))
-    const options = { duration, fill: 'both' }
-    const slide = panel.animate(reduced.matches ? fades : positions.map(v => ({ transform: transform(v) })), options)
-    const shade = mask.animate(fades, options)
-    flight = { slide, shade, sample }
+    const animations = layers.map(([element, style]) =>
+      element.animate(positions.map(style), { duration, fill: 'both' }))
+    const slide = animations[0]
+    flight = { slide, animations, sample }
     panel.dataset.panelState = next ? 'closing' : 'opening'
     slide.onfinish = () => {
       if (flight?.slide !== slide) return
       flight = null
       value = next; velocity = 0; paint()
-      slide.cancel(); shade.cancel()
+      for (const animation of animations) animation.cancel()
       panel.dataset.panelState = next ? 'closed' : 'open'
       if (next) onClosed?.()
     }
   }
   function move(next) {
-    if (mask && axis === 'y' && panel.animate) { animateSheet(next); return }
+    if (mask && panel.animate) { animateLayers(next); return }
     target = next
     panel.dataset.panelState = next ? 'closing' : 'opening'
     if (!frame) { previous = performance.now(); frame = requestAnimationFrame(tick) }
@@ -110,8 +123,11 @@ export function panelMotion(panel, { axis = 'y', mask, handle, onDismiss, onClos
   handle?.addEventListener('pointercancel', end)
   paint()
   return {
-    get position() { return value },
+    get position() {
+      return flight ? flight.sample(Number(flight.slide.currentTime || 0) / 1000).position : value
+    },
     track(position, speed) {
+      interruptFlight()
       cancelAnimationFrame(frame); frame = 0
       value = Math.max(0, Math.min(1, position))
       velocity = speed
@@ -123,6 +139,10 @@ export function panelMotion(panel, { axis = 'y', mask, handle, onDismiss, onClos
     dispose() {
       interruptFlight()
       cancelAnimationFrame(frame)
+      if (push) {
+        conversation.style.removeProperty('transform')
+        conversation.style.removeProperty('border-radius')
+      }
       handle?.removeEventListener('pointerdown', down)
       handle?.removeEventListener('pointermove', pointerMove)
       handle?.removeEventListener('pointerup', end)
@@ -140,7 +160,7 @@ function bindDrawerSwipe(panel, show, getMotion) {
     if (event.button !== 0 || !event.isPrimary || swipe) return
     if (document.querySelector('dialog[open]:not(#sidebar), [role="dialog"][aria-modal="true"], [popover]:popover-open')) return
     const el = event.target
-    const closing = panel.contains(el)
+    const closing = panel.contains(el) || el.matches('.drawer-mask')
     if (!closing && (panel.open || !el.closest('#transcript') ||
       el.closest('button, a, input, textarea, select, pre, table, .katex-display, [contenteditable=true]'))) return
     if (!closing && window.getSelection()?.toString()) return
@@ -198,6 +218,7 @@ export function animateDialog(dialog, { drawer = false, onShow } = {}) {
   const nativeShow = (drawer ? dialog.show : dialog.showModal).bind(dialog)
   const opener = () => document.activeElement
   let previousFocus, motion, closing = false
+  const conversation = drawer ? document.querySelector('.app') : null
   const mask = drawer ? document.createElement('div') : null
   if (mask) {
     mask.className = 'drawer-mask'; mask.hidden = true
@@ -216,15 +237,15 @@ export function animateDialog(dialog, { drawer = false, onShow } = {}) {
     if (!dialog.open) {
       previousFocus = opener()
       nativeShow()
-      if (mask) { mask.hidden = false; document.querySelector('.app').inert = true }
-      motion = panelMotion(dialog, { axis: drawer ? 'x' : 'y', mask,
+      if (mask) { mask.hidden = false; conversation.inert = true }
+      motion = panelMotion(dialog, { axis: drawer ? 'x' : 'y', mask, conversation,
         handle: drawer ? null : dialog.querySelector('.panel-grip'),
         onDismiss: () => dialog.close(),
         onClosed: () => {
           if (!closing) return
           motion.dispose(); motion = undefined
           nativeClose()
-          if (mask) { mask.hidden = true; document.querySelector('.app').inert = false }
+          if (mask) { mask.hidden = true; conversation.inert = false }
           if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
         },
       })

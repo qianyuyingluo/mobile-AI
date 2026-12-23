@@ -31,16 +31,80 @@ final class NativeBridge {
             4, 4, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16));
     private final ConcurrentHashMap<String, PendingRequest> requests = new ConcurrentHashMap<>();
     private volatile boolean closed;
+    private volatile boolean replyLiveEnabled = true;
+
+    @JavascriptInterface
+    public void setReplyLiveEnabled(boolean enabled) { replyLiveEnabled = enabled; }
+
+    @JavascriptInterface
+    public void openNotifications() {
+        activity.runOnUiThread(() -> {
+            try {
+                activity.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, activity.getPackageName()));
+            } catch (android.content.ActivityNotFoundException unavailable) {
+                toast("请在系统设置中管理消息通知");
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void clearWebCache() {
+        activity.runOnUiThread(() -> {
+            if (closed) return;
+            view.clearCache(true);
+            toast("已清理网页缓存");
+        });
+    }
+
+    @JavascriptInterface
+    public void exportChats(String content, String format) {
+        if (content == null || format == null || closed) return;
+        activity.runOnUiThread(() -> {
+            if (!closed) ((MainActivity) activity).chooseExportFile(content, format);
+        });
+    }
+
+    void saveExport(android.net.Uri destination, String content) {
+        try {
+            workers.execute(() -> {
+                try (OutputStream out = activity.getContentResolver().openOutputStream(destination, "wt")) {
+                    if (out == null) throw new IOException();
+                    out.write(content.getBytes(StandardCharsets.UTF_8));
+                } catch (IOException | RuntimeException failed) {
+                    toast("导出失败，请检查文件权限或剩余空间");
+                    return;
+                }
+                toast("文件已导出");
+            });
+        } catch (RejectedExecutionException busy) {
+            toast("请稍后再试");
+        }
+    }
+
+    void toast(String text) {
+        activity.runOnUiThread(() -> android.widget.Toast.makeText(activity, text, android.widget.Toast.LENGTH_SHORT).show());
+    }
+
     private volatile String replySession = "";
 
     /** Match both system bars to the theme selected in the bundled page. */
     @JavascriptInterface
-    public void setDarkMode(boolean dark) {
+    public void setThemeColors(boolean dark, int rgb) {
         activity.runOnUiThread(() -> {
             if (closed || activity.isDestroyed()) return;
             android.view.Window window = activity.getWindow();
-            int background = dark ? 0xff151517 : 0xffffffff;
-            window.setStatusBarColor(background);
+            int background = 0xff000000 | rgb;
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(background));
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsetsController controller = window.getInsetsController();
+                if (controller != null) {
+                    int appearance = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    controller.setSystemBarsAppearance(dark ? 0 : appearance, appearance);
+                }
+                return;
+            }
             window.setNavigationBarColor(background);
             android.view.View decor = window.getDecorView();
             int flags = decor.getSystemUiVisibility();
@@ -99,7 +163,7 @@ final class NativeBridge {
         if (requests.putIfAbsent(id, request) != null) return;
         activity.runOnUiThread(() -> {
             if (closed || request.cancelled) return;
-            if (request.progress != null && OppoReplyService.supported()) {
+            if (replyLiveEnabled && request.progress != null && OppoReplyService.supported()) {
                 ((MainActivity) activity).requestReplyPermission();
                 try { OppoReplyService.begin(activity, id, replySession); }
                 catch (RuntimeException unavailable) {
