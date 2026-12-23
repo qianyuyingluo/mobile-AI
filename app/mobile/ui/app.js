@@ -5,6 +5,7 @@ import { createReadingNavigation } from './reading-navigation.js'
 import { mountDesktopLibrary } from './desktop-library.js'
 import { desktopHistory, desktopRequestId } from './desktop-history.js'
 import { animateDialog } from './panel-motion.js'
+import { mountPreferences } from './preferences.js'
 import { brand } from './brand.js'
 import { createChatMemory, memoryInstructions, memoryStream, cleanMemoryBlocks } from './chat-memory.js'
 import { searchMode, searchTransport, lookupSources, requiresSearchLookup, withSearchResults } from './provider-search.js'
@@ -16,9 +17,6 @@ const transcript = $('transcript')
 const thread = $('thread')
 const prompt = $('prompt')
 const animation = $('animation')
-const dark = matchMedia('(prefers-color-scheme: dark)')
-const themeKey = 'mobile-ai.dark-mode.v1'
-let darkPreference = read(themeKey, null)
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const workSettings = $('work-settings')
 const scanDialog = $('scan-dialog')
@@ -295,7 +293,7 @@ function setMode(next) {
   if (next === 'work') modelSettings?.close()
   drafts[mode] = prompt.value
   mode = next
-  $('open-settings').textContent = next === 'chat' ? '模型与记忆设置' : (desktopControl ? '手机配对' : '设置')
+  $('open-settings').textContent = next === 'chat' ? '模型与记忆设置' : (desktopControl ? '手机配对' : '电脑连接')
   prompt.value = drafts[next]
   resizePrompt()
   resetScroll = true
@@ -394,7 +392,10 @@ async function openModelSettings() {
   }
 }
 
+let memoryEdited = false
+$('memory-form').addEventListener('input', () => { memoryEdited = true })
 function refreshMemoryForm() {
+  memoryEdited = false
   const saved = chatMemory.snapshot()
   $('memory-enabled').checked = saved.enabled
   $('memory-fixed').value = saved.fixed
@@ -404,7 +405,7 @@ function refreshMemoryForm() {
   $('memory-clear-confirm').hidden = true
   $('memory-sources').replaceChildren(...saved.entries.map(entry => {
     const source = chat.sessions.find(s => s.id === entry.source?.sessionId)
-    return node('li', entry.text + ' — ' + (entry.source === 'manual' ? '手动编辑' : source?.title || '来源聊天已删除') +
+    return node('li', entry.text + ' — ' + (entry.source === 'manual' ? '手动编辑' : entry.source === 'import' ? '备份导入' : source?.title || '来源聊天已删除') +
       ' · ' + new Date(entry.updatedAt).toLocaleString())
   }))
 }
@@ -425,6 +426,88 @@ $('memory-form').addEventListener('submit', event => {
   changeMemory(() => chatMemory.edit({ enabled: $('memory-enabled').checked,
     fixed: $('memory-fixed').value, automatic: $('memory-auto').value }), '已保存')
 })
+const importDialog = $('memory-import-dialog')
+const importFile = $('import-file')
+const chooseBackup = $('import-choose')
+const confirmImport = $('import-confirm')
+const importStatus = $('import-status')
+let pendingImport
+function resetImport() {
+  pendingImport = null
+  importFile.value = ''
+  chooseBackup.disabled = false
+  chooseBackup.textContent = '选择备份文件'
+  $('import-preview').hidden = confirmImport.hidden = true
+  $('import-fixed').textContent = importStatus.textContent = ''
+  $('import-auto').replaceChildren()
+  importStatus.classList.remove('danger')
+}
+function openImport() {
+  resetImport()
+  importDialog.showModal()
+}
+$('pref-import').onclick = openImport
+$('memory-import').onclick = () => {
+  if (memoryEdited) {
+    $('memory-feedback').textContent = '请先保存当前修改，再导入记忆。'
+    $('memory-feedback').scrollIntoView({ block: 'center' })
+    return
+  }
+  openImport()
+}
+importDialog.addEventListener('close', resetImport)
+chooseBackup.onclick = () => importFile.click()
+importFile.onchange = async () => {
+  const file = importFile.files[0]
+  if (!file) return
+  resetImport()
+  const request = {}
+  pendingImport = request
+  chooseBackup.disabled = true
+  importStatus.textContent = '正在读取备份…'
+  try {
+    if (file.size > 32 * 1024 * 1024) throw new Error('文件超过 32 MB，请选择较小的 JSON 备份。')
+    const json = await file.text()
+    if (pendingImport !== request) return
+    const preview = chatMemory.previewImport(json)
+    if (!preview.fixed && !preview.automatic.length) {
+      importStatus.textContent = '没有可新增的记忆。备份为空或内容已在本机。'
+      return
+    }
+    pendingImport = preview
+    $('import-fixed').textContent = preview.fixed
+    $('import-fixed').parentElement.hidden = !preview.fixed
+    $('import-auto-title').textContent = '新增自动记忆 · ' + preview.automatic.length + ' 条'
+    $('import-auto').parentElement.hidden = !preview.automatic.length
+    $('import-auto').replaceChildren(...preview.automatic.map(text => node('li', text)))
+    $('import-preview').hidden = confirmImport.hidden = false
+    $('import-preview').scrollTop = 0
+    chooseBackup.textContent = '重新选择文件'
+    importStatus.textContent = '已跳过重复内容。请核对以下记忆，开启记忆后会随对话发送给模型。'
+  } catch (error) {
+    if (pendingImport !== request) return
+    importStatus.classList.add('danger')
+    importStatus.textContent = error instanceof DOMException ? '无法读取文件，请重新选择。' : error.message
+  } finally {
+    chooseBackup.disabled = false
+  }
+}
+confirmImport.onclick = () => {
+  try {
+    pendingImport.confirm()
+  } catch (error) {
+    importStatus.classList.add('danger')
+    importStatus.textContent = error.name === 'QuotaExceededError' ? '存储空间不足，原记忆已保留。' : error.message
+    return
+  }
+  resetImport()
+  importStatus.textContent = '导入成功，已合并到本机长期记忆。'
+  if ($('chat-memory').open) {
+    refreshMemoryForm()
+    $('memory-feedback').textContent = importStatus.textContent
+  }
+}
+
 $('memory-undo').onclick = () => changeMemory(() => chatMemory.undo(), '已撤销')
 $('memory-clear').onclick = () => { $('memory-clear-confirm').hidden = false }
 $('memory-cancel-clear').onclick = () => { $('memory-clear-confirm').hidden = true }
@@ -1337,15 +1420,6 @@ function render() {
   renderUsage()
 }
 
-function applyTheme() {
-  const enabled = typeof darkPreference === 'boolean' ? darkPreference : dark.matches
-  $('dark-mode').checked = enabled
-  document.body.toggleAttribute('data-ds-dark-theme', enabled)
-  document.documentElement.style.colorScheme = enabled ? 'dark' : 'light'
-  document.querySelector('meta[name="theme-color"]').content = enabled ? '#151517' : '#ffffff'
-  window.YingluoNative?.setDarkMode?.(enabled)
-}
-
 function connectionError(error) {
   if (error.status === 401 || error.status === 403) return '连接已失效，请重新配对。'
   if (error.status === 409) return '会话正在处理任务。'
@@ -1980,7 +2054,7 @@ window.yingluoBack = () => {
   if ($('model-picker').querySelector('button[aria-expanded="true"]')) { modelPicker?.close(); return true }
   const dialogs = [...document.querySelectorAll('dialog[open]')]
   // A native child sheet stays above React settings; settings stay above the history drawer.
-  const child = dialogs.filter(dialog => dialog !== sidebar).at(-1)
+  const child = dialogs.filter(dialog => dialog !== sidebar && dialog !== $('preferences')).at(-1)
   if (child) { child.close(); return true }
   if (modelSettings?.back()) return true
   if (!dialogs.length) {
@@ -1999,7 +2073,20 @@ window.yingluoOpenReply = id => {
   selectChat(id)
 }
 const liveUpdates = $('oppo-live-updates')
-liveUpdates.hidden = !window.YingluoNative?.supportsReplyLiveUpdate?.()
+mountPreferences({
+  read, store, redact,
+  chatHistory: () => ({ sessions: chat.sessions, selected: mode === 'chat' ? chat.selected : null }),
+  openModelSettings: () => { setMode('chat'); void openModelSettings() },
+  openMemory: () => { setMode('chat'); openMemory() },
+  showHistory: () => { setMode('chat'); renderSidebar() },
+  exportData() {
+    const { enabled, fixed, entries } = chatMemory.snapshot()
+    return JSON.stringify({
+      format: 'mobile-ai.chat.v1', exportedAt: new Date().toISOString(),
+      sessions: chat.sessions, memory: { enabled, fixed, entries },
+    }, (key, value) => typeof value === 'string' && key !== 'data' ? redact(value) : value)
+  },
+})
 liveUpdates.addEventListener('click', () => window.YingluoNative?.openReplySettings?.())
 
 $('pair-form').addEventListener('submit', pair)
@@ -2090,14 +2177,7 @@ $('stop').addEventListener('click', () => {
   }
 })
 
-$('dark-mode').addEventListener('change', event => {
-  darkPreference = event.currentTarget.checked
-  store(themeKey, darkPreference)
-  applyTheme()
-})
-dark.addEventListener('change', applyTheme)
 reducedMotion.addEventListener('change', render)
-applyTheme()
 render()
 $('chat-history').setAttribute('aria-pressed', 'true')
 resizePrompt()

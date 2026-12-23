@@ -19,6 +19,7 @@ export function createReadingNavigation({ transcript, thread, host, bottom }) {
   let lastTime = 0
   let scrollFrame = 0
   let lastScrolledTop = transcript.scrollTop
+  const headerClearance = () => parseFloat(getComputedStyle(transcript).scrollPaddingTop) || 64
   // Positions stay live during spring motion, so a new drag can interrupt it.
   const drawer = { value: 0, target: 0, velocity: 0 }
   const rotation = { value: 0, target: 0, velocity: 0 }
@@ -98,7 +99,7 @@ export function createReadingNavigation({ transcript, thread, host, bottom }) {
 
   function syncPosition() {
     bottom.hidden = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 56
-    const readingLine = transcript.getBoundingClientRect().top + 80
+    const readingLine = transcript.getBoundingClientRect().top + headerClearance() + 16
     // The last question above the reading line owns its following answer.
     let low = 0, high = questions.length - 1, found = 0
     while (low <= high) {
@@ -126,7 +127,7 @@ export function createReadingNavigation({ transcript, thread, host, bottom }) {
     const question = questions[index]
     if (!question) return
     pause()
-    const clearance = parseFloat(getComputedStyle(transcript).scrollPaddingTop) || 64
+    const clearance = headerClearance()
     transcript.scrollTop += question.element.getBoundingClientRect().top - transcript.getBoundingClientRect().top - clearance
     // Keep screen-reader and keyboard focus at the destination without scrolling it again.
     question.element.tabIndex = -1

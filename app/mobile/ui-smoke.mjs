@@ -247,9 +247,10 @@ try {
   assert.equal(await page.locator('#work-settings').isVisible(), false)
   await page.setViewportSize({ width: 320, height: 640 })
   assert.equal(await page.locator('body').evaluate(el => el.scrollWidth > innerWidth), false)
-  const controls = await page.locator('.topbar').evaluate(el => [...el.children].map(child => {
+  const controls = await page.locator('.topbar > :visible').evaluateAll(items => items.map(child => {
     const { left, right } = child.getBoundingClientRect(); return { left, right }
   }))
+  assert.equal(controls.length, 3)
   assert.ok(controls[0].right <= controls[1].left && controls[1].right <= controls[2].left)
   await page.setViewportSize({ width: 800, height: 360 })
   assert.equal(await page.locator('body').evaluate(el => el.scrollWidth > innerWidth), false)
@@ -460,6 +461,7 @@ try {
   const darkMode = () => searchPage.locator('body').evaluate(el => el.hasAttribute('data-ds-dark-theme'))
   await searchPage.locator('#open-sidebar').click()
   await searchPage.locator('#sidebar[data-panel-state="open"]').waitFor()
+  await searchPage.locator('#open-preferences').click()
   assert.equal(await themeSwitch.isChecked(), false)
   await themeSwitch.check()
   assert.equal(await darkMode(), true)
@@ -467,6 +469,7 @@ try {
   await searchPage.reload()
   await searchPage.locator('#open-sidebar').click()
   await searchPage.locator('#sidebar[data-panel-state="open"]').waitFor()
+  await searchPage.locator('#open-preferences').click()
   assert.equal(await themeSwitch.isChecked(), true)
   assert.equal(await darkMode(), true)
   await themeSwitch.uncheck()

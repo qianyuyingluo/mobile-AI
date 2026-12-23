@@ -123,3 +123,58 @@ test('corrupt stored memory is disabled without overwriting the original data', 
   assert(memory.error())
   assert.equal(storage.getItem(memoryKey), '{bad')
 })
+
+test('backup merges only new memory after confirmation and preserves device settings and IDs', () => {
+  const { memory, storage } = fixture()
+  memory.edit({ enabled: false, fixed: '本机', automatic: '旧条目' })
+  const before = memory.snapshot()
+  const backup = JSON.stringify({ format: 'mobile-ai.chat.v1', sessions: [{ id: 'ignored' }], memory: {
+    fixed: '本机\r\n新的偏好', enabled: true, entries: [{ text: '旧条目' },
+      { id: before.entries[0].id, text: '新增', source: { sessionId: 'ignored' } }, { text: ' 新增 ' }],
+  } })
+  const preview = memory.previewImport('\uFEFF' + backup)
+  assert.equal(preview.fixed, '新的偏好')
+  assert.deepEqual(preview.automatic, ['新增'])
+  assert.deepEqual(memory.snapshot(), before)
+  preview.confirm()
+  const after = createChatMemory(storage).snapshot()
+  assert.equal(after.fixed, '本机\n新的偏好')
+  assert.equal(after.enabled, false)
+  assert.deepEqual(after.entries[0], before.entries[0])
+  assert.notEqual(after.entries[1].id, after.entries[0].id)
+  assert.equal(after.entries[1].source, 'import')
+  assert.equal(after.revision, before.revision + 1)
+  memory.previewImport(backup).confirm()
+  assert.deepEqual(memory.snapshot(), after)
+  memory.undo()
+  assert.deepEqual(memory.snapshot().entries, before.entries)
+})
+
+test('invalid, transcript and oversized backups cannot partially change memory', () => {
+  const { memory, storage } = fixture()
+  memory.edit({ enabled: true, fixed: '原内容', automatic: '已经保存' })
+  const before = storage.getItem(memoryKey)
+  assert.throws(() => memory.previewImport('{'), /JSON/)
+  assert.throws(() => memory.previewImport('{"format":"mobile-ai.transcript.v1"}'), /不含记忆/)
+  for (const data of [null, {}, { fixed: 1, entries: [] }, { fixed: '', entries: [null] },
+    { fixed: 'new', entries: [{ text: 'good' }, { text: 'x'.repeat(401) }] },
+    { fixed: 'x'.repeat(1000), entries: [] },
+    { fixed: '', entries: Array.from({ length: 100 }, (_, i) => ({ text: String(i) })) },
+    { fixed: '', entries: Array.from({ length: 10 }, (_, i) => ({ text: String(i).repeat(300) })) }]) {
+    assert.throws(() => memory.previewImport(JSON.stringify(data)))
+  }
+  assert.equal(storage.getItem(memoryKey), before)
+  assert.deepEqual(memory.snapshot(), JSON.parse(before))
+})
+
+test('stale previews and failed writes cannot overwrite saved changes', () => {
+  const { memory, storage } = fixture()
+  const json = JSON.stringify({ fixed: '偏好', entries: [{ text: '测试' }] })
+  const stale = memory.previewImport(json)
+  memory.apply(patch, 0, 'test')
+  const before = memory.snapshot()
+  assert.throws(() => stale.confirm(), /已更新/)
+  storage.setItem = () => { throw new Error('quota') }
+  assert.throws(() => memory.previewImport(json).confirm(), /quota/)
+  assert.deepEqual(memory.snapshot(), before)
+})

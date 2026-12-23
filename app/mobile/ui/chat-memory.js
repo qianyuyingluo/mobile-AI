@@ -31,6 +31,53 @@ export function createChatMemory(storage) {
   return {
     snapshot: () => structuredClone(state),
     error: () => loadError,
+    // Prepare a local-only merge. Never trust IDs, sources or settings from a file.
+    previewImport(json) {
+      if (loadError) throw new Error(loadError)
+      let backup
+      try { backup = JSON.parse(json.replace(/^\uFEFF/, '')) }
+      catch { throw new Error('无法解析 JSON，请选择完整的备份文件。') }
+      if (backup?.format === 'mobile-ai.transcript.v1') {
+        throw new Error('聊天记录文件不含记忆，请选择「导出数据」生成的 JSON。')
+      }
+      const memory = backup?.memory ?? backup
+      if ((backup?.format && backup.format !== 'mobile-ai.chat.v1') ||
+        typeof memory?.fixed !== 'string' || !Array.isArray(memory.entries)) {
+        throw new Error('未找到记忆，请选择「导出数据」生成的 JSON。')
+      }
+      if (memory.fixed.length > 1000 || memory.entries.length > 100) throw new Error('备份中的记忆超过容量限制。')
+      const seenFixed = new Set(state.fixed.split('\n').map(line => line.trim()))
+      const newFixed = memory.fixed.replace(/\r\n?/g, '\n').split('\n').filter(line => {
+        const key = line.trim()
+        if (key && seenFixed.has(key)) return false
+        seenFixed.add(key)
+        return true
+      }).join('\n').trim()
+      const fixed = [state.fixed, newFixed].filter(Boolean).join('\n')
+      const seen = new Set(state.entries.map(e => e.text.trim()))
+      const automatic = []
+      for (const entry of memory.entries) {
+        const text = textOf(entry?.text)
+        if (seen.has(text)) continue
+        seen.add(text)
+        automatic.push(text)
+      }
+      if (fixed.length > 1000) throw new Error('合并后固定记忆超过 1000 字，请先整理记忆。')
+      if (state.entries.length + automatic.length > 100 || size(state.entries) + automatic.join('').length > 3000) {
+        throw new Error('合并后自动记忆超过 100 条或 3000 字，请先整理记忆。')
+      }
+      const original = state
+      return {
+        fixed: newFixed, automatic: [...automatic],
+        confirm() {
+          if (original !== state) throw new Error('本机记忆已更新，请重新选择备份进行核对。')
+          if (!newFixed && !automatic.length) return
+          const added = automatic.map(text => ({ id: id(), text, updatedAt: Date.now(), source: 'import' }))
+          write({ ...state, fixed, entries: [...state.entries, ...added], revision: state.revision + 1,
+            previous: added.length ? state.entries : state.previous })
+        },
+      }
+    },
     edit({ enabled, fixed, automatic }) {
       if (fixed.length > 1000) throw new Error('固定记忆最多 1000 字')
       const lines = [...new Set(automatic.split('\n').map(s => s.trim()).filter(Boolean))]

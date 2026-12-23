@@ -15,7 +15,7 @@
 
 @supports not (bottom: anchor(top)) {
   [data-model-menu] {
-    inset: auto 12px max(110px, calc(100px + env(safe-area-inset-bottom))) 12px;
+    inset: auto 12px max(110px, calc(100px + var(--safe-bottom))) 12px;
     margin-inline: auto;
   }
 }

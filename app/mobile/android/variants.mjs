@@ -10,7 +10,7 @@ export const variants = Object.freeze({
 /** Apply branding only inside the staged APK; the shared source and existing app stay intact. */
 export function stageVariant(variant, { assets, resources, manifest }) {
   const { name, assistant, companion, pairScheme } = variant
-  writeFileSync(join(assets, 'brand.js'), 'export const brand = Object.freeze(' + JSON.stringify({ name, assistant, companion, pairScheme }) + ')\n')
+  writeFileSync(join(assets, 'brand.js'), 'export const brand = Object.freeze(' + JSON.stringify({ name, assistant, companion, pairScheme, version: variant.versionName }) + ')\n')
   if (companion) return
 
   const gear = ICON_SYMBOLS['dsw-icon-settings-outline-regular']
